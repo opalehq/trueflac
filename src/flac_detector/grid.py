@@ -1,0 +1,116 @@
+"""Traces of a transform codec's block grid.
+
+AAC and Vorbis code a track as blocks of an MDCT (2048 samples, hop 1024 for
+long blocks) and set to zero every coefficient too weak to be heard. Decoded,
+the track still holds those zeros, but only when it is analysed with the same
+transform, the same window and the same block start. So we compute the MDCT
+at every possible start (0 to 1023 samples) and count the coefficients that sit
+at the level of rounding noise:
+
+- a file made from such a codec has one start far above all the others;
+- a recording has no preferred start: all counts look alike.
+
+The contrast is a robust z-score: (best - median) / MAD over the 1024 starts.
+Idea after Derrien et al. (AES 2015, 2019) on MDCT-domain traces.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+N = 2048
+HOP = N // 2
+FRAMES = 16  # blocks per measure (~0.4 s at 44.1 kHz)
+PLACES = (0.35, 0.65)  # where in the track the measures are taken
+FROM_HZ = 3000.0  # count only above this: the highs are where codecs drop most
+ZERO_NOISE_FACTOR = 2.0  # "zero" = below this many rounding-noise deviations
+MIN_MAD = 0.002
+BATCH = 64  # block starts per FFT batch (memory: BATCH * FRAMES * N complex)
+
+
+def _windows() -> dict[str, np.ndarray]:
+    t = np.sin(np.pi * (np.arange(N) + 0.5) / N)
+    return {"AAC": t.astype(np.float32), "Vorbis": np.sin(np.pi / 2 * t**2).astype(np.float32)}
+
+
+WINDOWS = _windows()
+_n0 = N // 2
+_n4 = N // 4
+_j = np.arange(_n0 // 2)
+_PRE = np.exp(-1j * np.pi * (4 * _j + 1) / (4 * _n0)).astype(np.complex64)
+_POST = np.exp(-1j * np.pi * _j / _n0).astype(np.complex64)
+
+
+def mdct(frames: np.ndarray, window: np.ndarray) -> np.ndarray:
+    """MDCT of each row (length N): fold into a DCT-IV of length N/2, computed
+    through one complex FFT of length N/4."""
+    x = frames * window
+    a, b, c, d = (x[..., i * _n4 : (i + 1) * _n4] for i in range(4))
+    u = np.concatenate([-c[..., ::-1] - d, a - b[..., ::-1]], axis=-1)
+    t = (u[..., 0::2] + 1j * u[..., ::-1][..., 0::2]) * _PRE
+    y = np.fft.fft(t, axis=-1) * _POST
+    out = np.empty(u.shape, dtype=np.float32)
+    out[..., 0::2] = y.real
+    out[..., ::-1][..., 0::2] = -y.imag
+    return out
+
+
+@dataclass(frozen=True)
+class GridTrace:
+    contrast: float  # robust z-score of the best block start
+    codec: str  # window that gave it: "AAC" or "Vorbis"
+    start: int
+
+
+def _zero_share_per_start(signal: np.ndarray, window: np.ndarray, noise: float, kmin: int) -> np.ndarray:
+    blocks = np.lib.stride_tricks.sliding_window_view(signal.astype(np.float32), N)
+    # Row (start + HOP * m) of `blocks` is block m for that start.
+    index = np.arange(HOP)[:, None] + HOP * np.arange(FRAMES)[None, :]
+    shares = np.empty(HOP)
+    for lo in range(0, HOP, BATCH):
+        frames = blocks[index[lo : lo + BATCH]]  # (batch, FRAMES, N)
+        coefs = mdct(frames, window)[..., kmin:]
+        shares[lo : lo + BATCH] = (np.abs(coefs) < noise).mean(axis=(1, 2))
+    return shares
+
+
+def grid_trace(path: str | Path) -> GridTrace | None:
+    with sf.SoundFile(str(path)) as f:
+        rate, total = f.samplerate, f.frames
+        bits = {"PCM_16": 16, "PCM_24": 24}.get(f.subtype)
+        if bits is None:
+            return None
+        length = HOP * (FRAMES + 2)
+        chunks = []
+        for place in PLACES:
+            start = int(total * place)
+            if start + length > total:
+                continue
+            f.seek(start)
+            chunks.append(f.read(length, dtype="float64", always_2d=True))
+    if not chunks:
+        return None
+    kmin = int(FROM_HZ / (rate / 2) * _n0)
+    best: GridTrace | None = None
+    for codec, window in WINDOWS.items():
+        # MDCT of rounding noise: deviation q/sqrt(12) * norm of a basis row.
+        noise = ZERO_NOISE_FACTOR * 2.0 ** -(bits - 1) / np.sqrt(12) * np.sqrt((window**2).sum() / 2)
+        for channel in range(chunks[0].shape[1]):
+            # Block starts are the same along the whole track only modulo HOP,
+            # so each chunk is aligned on its own position in the file.
+            shares = np.zeros(HOP)
+            for place, chunk in zip(PLACES, chunks):
+                offset = int(total * place) % HOP
+                part = _zero_share_per_start(chunk[:, channel], window, noise, kmin)
+                shares += np.roll(part, offset)
+            median = np.median(shares)
+            mad = max(np.median(np.abs(shares - median)) * 1.4826, MIN_MAD)
+            contrast = float((shares.max() - median) / mad)
+            if best is None or contrast > best.contrast:
+                start = (int(shares.argmax())) % HOP
+                best = GridTrace(contrast, codec, start)
+    return best

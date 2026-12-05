@@ -1,4 +1,4 @@
-"""Spectral analysis of a lossless file.
+"""Spectral analysis of a lossless file (cutoff), then codec grid traces (grid.py).
 
 v0: look for a sharp low-pass ("cliff") in the average spectrum, measured on a
 few seconds taken at several points of the track. Lossy encoders cut the
@@ -17,6 +17,8 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+from .grid import grid_trace
+
 NFFT = 8192
 SEGMENTS = 8
 SEGMENT_SECONDS = 4.0
@@ -27,13 +29,17 @@ SILENT_RMS = 1e-4
 CLIFF_DB = 30.0
 CLIFF_WIDTH_HZ = 600.0
 FLOOR_FLATNESS_DB = 12.0
-# Below this share of Nyquist, a cliff is suspect (20.5 kHz at 44.1 kHz).
-SUSPECT_RATIO = 0.93
+# Below this share of Nyquist, a cut is suspect (20.3 kHz at 44.1 kHz). Bench
+# MP3 320 and Opus cut at 20.0-20.2 kHz; a real album (Tate McRae, THINK LATER)
+# has mastering cliffs at 20.4-21 kHz: give those the benefit of the doubt.
+SUSPECT_RATIO = 0.92
 SEARCH_FROM_HZ = 8000.0
 # Dead band: within DEAD_MARGIN_DB of the rounding noise floor, with content at
 # least DEAD_CONTENT_DB above it just below.
 DEAD_MARGIN_DB = 3.0
 DEAD_CONTENT_DB = 8.0
+# Grid trace: a contrast this high is suspect (genuine bench files stay <= 4).
+GRID_CONTRAST = 10.0
 
 
 @dataclass(frozen=True)
@@ -44,6 +50,8 @@ class Verdict:
     drop_db: float | None
     sample_rate: int | None
     reason: str
+    grid_contrast: float | None = None
+    codec: str | None = None
 
 
 BITS = {"PCM_S8": 8, "PCM_U8": 8, "PCM_16": 16, "PCM_24": 24}
@@ -165,14 +173,26 @@ def find_dead_band(
 def analyze(path: str | Path) -> Verdict:
     try:
         freqs, level, rate, floor = average_spectrum(path)
+        found = [c for c in (find_cliff(freqs, level, rate), find_dead_band(freqs, level, floor)) if c]
+        cliff = min(found) if found else None
+        cutoff, drop = cliff if cliff else (None, None)
+        if cutoff is not None and cutoff < SUSPECT_RATIO * min(rate / 2, 22050):
+            return Verdict(
+                str(path), "suspect", cutoff, drop, rate, f"Highs cut at {cutoff / 1000:.1f} kHz, like a lossy file"
+            )
+        # The grid costs more: only when the highs told nothing.
+        trace = grid_trace(path)
     except (RuntimeError, sf.LibsndfileError) as exc:
         return Verdict(str(path), "unreadable", None, None, None, str(exc))
-    found = [c for c in (find_cliff(freqs, level, rate), find_dead_band(freqs, level, floor)) if c]
-    cliff = min(found) if found else None
-    if cliff is None:
-        return Verdict(str(path), "ok", None, None, rate, "No cutoff in the highs")
-    cutoff, drop = cliff
-    khz = f"{cutoff / 1000:.1f} kHz"
-    if cutoff < SUSPECT_RATIO * min(rate / 2, 22050):
-        return Verdict(str(path), "suspect", cutoff, drop, rate, f"Highs cut at {khz}, like a lossy file")
-    return Verdict(str(path), "ok", cutoff, drop, rate, f"Highs end at {khz}, as on a CD")
+    contrast = trace.contrast if trace else None
+    common = dict(path=str(path), cutoff_hz=cutoff, drop_db=drop, sample_rate=rate, grid_contrast=contrast)
+    if trace and trace.contrast >= GRID_CONTRAST:
+        return Verdict(
+            status="suspect",
+            reason=f"Block traces of a lossy encoder ({trace.codec}-like)",
+            codec=trace.codec,
+            **common,
+        )
+    if cutoff is None:
+        return Verdict(status="ok", reason="No cutoff in the highs", **common)
+    return Verdict(status="ok", reason=f"Highs end at {cutoff / 1000:.1f} kHz, as on a CD", **common)
