@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .grid import GridTrace, better, combine, read_chunks
+from .grid import GridTrace, confirm, read_chunks
 
 GRANULE = 576
 GRANULES = 12  # granules per measure (~0.16 s at 44.1 kHz)
@@ -125,11 +125,5 @@ def mp3_trace(path: str | Path) -> GridTrace | None:
     kmin = int(FROM_HZ / (rate / 2) * GRANULE)
     basis = np.ascontiguousarray(full[kmin:].T)  # (length, lines)
     limits = np.array([2.0**-e for e in ZERO_LEVELS])
-    best: GridTrace | None = None
-    for channel in range(chunks[0][1].shape[1]):
-        parts = [
-            np.roll(_zero_shares(chunk[:, channel], basis, limits), start % GRANULE, axis=1)
-            for start, chunk in chunks
-        ]
-        best = better(best, combine("MP3", parts))
-    return best
+    candidates = {ch: "MP3" for ch in range(chunks[0][1].shape[1])}
+    return confirm(candidates, lambda ch, samples: _zero_shares(samples[:, ch], basis, limits), chunks, GRANULE)
