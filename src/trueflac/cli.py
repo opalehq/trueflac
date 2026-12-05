@@ -8,6 +8,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from . import __version__
 from .analysis import analyze
 from .verdict import describe
 
@@ -27,6 +28,7 @@ def _files(paths: list[str]) -> list[Path]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="trueflac")
+    parser.add_argument("--version", action="version", version=f"trueflac {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check", help="analyze files or folders")
     check.add_argument("paths", nargs="+")
