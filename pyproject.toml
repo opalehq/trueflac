@@ -25,7 +25,8 @@ classifiers = [
 ]
 dependencies = ["numpy>=1.26", "soundfile>=0.12"]
 
-[project.optional-dependencies]
+[dependency-groups]
+# Development only, never published: `uv sync` installs it by default.
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
 
 [project.urls]

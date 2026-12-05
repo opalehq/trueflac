@@ -4,8 +4,8 @@ Rebuilds a set of genuine clips and lossy-made fakes, then scores the detector.
 Nothing in `bench/data/` is committed.
 
 ```
-python bench/build.py   # ~4 GB, needs ffmpeg (libmp3lame, libopus, aac_at) and oggenc
-python bench/score.py
+uv run bench/build.py   # ~4 GB, needs ffmpeg (libmp3lame, libopus, aac_at) and oggenc
+uv run bench/score.py
 ```
 
 - **Genuine**: 22 clips of 60 s, streamed from public archive.org items (Nine Inch Nails
