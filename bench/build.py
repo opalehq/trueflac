@@ -138,8 +138,53 @@ def build_fakes() -> None:
             print("fakes", group, len(list(folder.glob("*.flac"))), flush=True)
 
 
+# Other formats, from 8 varied genuine clips (data/extra/<group>/).
+EXTRA = DATA / "extra"
+S16 = ["-sample_fmt", "s16"]
+S24 = ["-sample_fmt", "s32", "-bits_per_raw_sample", "24"]
+# group -> (lossy codec or None for genuine, args before encoding, decode args, extension)
+EXTRA_GROUPS = {
+    "genuine_48k_24bit": (None, ["-af", "aresample=48000"], S24, "flac"),
+    "genuine_96k_24bit": (None, ["-af", "aresample=96000"], S24, "flac"),
+    "genuine_mono": (None, ["-ac", "1"], S16, "flac"),
+    "genuine_3s": (None, ["-t", "3"], S16, "flac"),
+    "genuine_wav": (None, [], S16, "wav"),
+    "genuine_aiff": (None, [], S16, "aiff"),
+    "mp3_256_48k": ("mp3_256", ["-ar", "48000"], ["-ar", "48000", *S16], "flac"),
+    "aac_256_48k": ("aac_256", ["-ar", "48000"], ["-ar", "48000", *S16], "flac"),
+    "opus_192_48k": ("opus_192", [], ["-ar", "48000", *S16], "flac"),
+    "mp3_256_96k_24bit": ("mp3_256", [], ["-af", "aresample=96000", *S24], "flac"),
+    "mp3_192_mono": ("mp3_192", ["-ac", "1"], S16, "flac"),
+    "mp3_256_3s": ("mp3_256", ["-t", "3"], S16, "flac"),
+    "mp3_320_wav": ("mp3_320", [], S16, "wav"),
+    "aac_256_aiff": ("aac_256", [], S16, "aiff"),
+}
+
+
+def build_extra() -> None:
+    clips = sorted(GENUINE.glob("*.flac"))[::3][:8]
+    with tempfile.TemporaryDirectory() as tmp:
+        for group, (codec, before, decode, ext) in EXTRA_GROUPS.items():
+            folder = EXTRA / group
+            folder.mkdir(parents=True, exist_ok=True)
+            for clip in clips:
+                out = folder / f"{clip.stem}.{ext}"
+                if out.exists():
+                    continue
+                source = Path(tmp) / "source.flac"
+                run(["ffmpeg", "-y", "-i", str(clip), "-vn", *before, str(source)])
+                if codec is None:
+                    run(["ffmpeg", "-y", "-i", str(source), *decode, str(out)])
+                    continue
+                lossy = Path(tmp) / f"x.{CODECS[codec][1]}"
+                encode(source, codec, lossy)
+                run(["ffmpeg", "-y", "-i", str(lossy), "-vn", *decode, str(out)])
+            print("extra", group, len(list(folder.iterdir())), flush=True)
+
+
 if __name__ == "__main__":
     build_genuine()
     build_genuine_variants()
     build_fakes()
+    build_extra()
     sys.exit(0)
