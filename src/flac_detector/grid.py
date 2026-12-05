@@ -28,6 +28,7 @@ FRAMES = 16  # blocks per measure (~0.4 s at 44.1 kHz)
 PLACES = (0.35, 0.65)  # where in the track the measures are taken
 FROM_HZ = 3000.0  # count only above this: the highs are where codecs drop most
 ZERO_NOISE_FACTOR = 2.0  # "zero" = below this many rounding-noise deviations
+ZERO_LEVELS = (19, 17, 15)  # further limits, as 2^-e of full scale (2^-13 raised genuine contrasts to 6.5)
 MIN_MAD = 0.002
 BATCH = 64  # block starts per FFT batch (memory: BATCH * FRAMES * N complex)
 
@@ -66,16 +67,28 @@ class GridTrace:
     start: int
 
 
-def _zero_share_per_start(signal: np.ndarray, window: np.ndarray, noise: float, kmin: int) -> np.ndarray:
+def _zero_shares(signal: np.ndarray, window: np.ndarray, limits: np.ndarray, kmin: int) -> np.ndarray:
+    """Share of coefficients below each limit, for each block start: (limits, HOP)."""
     blocks = np.lib.stride_tricks.sliding_window_view(signal.astype(np.float32), N)
     # Row (start + HOP * m) of `blocks` is block m for that start.
     index = np.arange(HOP)[:, None] + HOP * np.arange(FRAMES)[None, :]
-    shares = np.empty(HOP)
+    shares = np.empty((len(limits), HOP))
     for lo in range(0, HOP, BATCH):
         frames = blocks[index[lo : lo + BATCH]]  # (batch, FRAMES, N)
-        coefs = mdct(frames, window)[..., kmin:]
-        shares[lo : lo + BATCH] = (np.abs(coefs) < noise).mean(axis=(1, 2))
+        size = np.abs(mdct(frames, window)[..., kmin:])
+        for t, limit in enumerate(limits):
+            shares[t, lo : lo + BATCH] = (size < limit).mean(axis=(1, 2))
     return shares
+
+
+def _limits(bits: int, window: np.ndarray) -> np.ndarray:
+    """"Zero" limits for MDCT coefficients, from the rounding noise of the bit
+    depth up to 2^-15 of full scale. A decoder computes in floating point, so
+    its zeros are not always at the rounding floor (24-bit output above all)."""
+    norm = np.sqrt((window**2).sum() / 2)
+    floor = ZERO_NOISE_FACTOR * 2.0 ** -(bits - 1) / np.sqrt(12)
+    levels = [floor] + [2.0**-e for e in ZERO_LEVELS if 2.0**-e > floor]
+    return np.array(levels) * norm
 
 
 def grid_trace(path: str | Path) -> GridTrace | None:
@@ -91,26 +104,24 @@ def grid_trace(path: str | Path) -> GridTrace | None:
             if start + length > total:
                 continue
             f.seek(start)
-            chunks.append(f.read(length, dtype="float64", always_2d=True))
+            chunks.append((start, f.read(length, dtype="float64", always_2d=True)))
     if not chunks:
         return None
     kmin = int(FROM_HZ / (rate / 2) * _n0)
     best: GridTrace | None = None
     for codec, window in WINDOWS.items():
-        # MDCT of rounding noise: deviation q/sqrt(12) * norm of a basis row.
-        noise = ZERO_NOISE_FACTOR * 2.0 ** -(bits - 1) / np.sqrt(12) * np.sqrt((window**2).sum() / 2)
-        for channel in range(chunks[0].shape[1]):
+        limits = _limits(bits, window)
+        for channel in range(chunks[0][1].shape[1]):
             # Block starts are the same along the whole track only modulo HOP,
             # so each chunk is aligned on its own position in the file.
-            shares = np.zeros(HOP)
-            for place, chunk in zip(PLACES, chunks):
-                offset = int(total * place) % HOP
-                part = _zero_share_per_start(chunk[:, channel], window, noise, kmin)
-                shares += np.roll(part, offset)
-            median = np.median(shares)
-            mad = max(np.median(np.abs(shares - median)) * 1.4826, MIN_MAD)
-            contrast = float((shares.max() - median) / mad)
-            if best is None or contrast > best.contrast:
-                start = (int(shares.argmax())) % HOP
-                best = GridTrace(contrast, codec, start)
+            shares = np.zeros((len(limits), HOP))
+            for start, chunk in chunks:
+                part = _zero_shares(chunk[:, channel], window, limits, kmin)
+                shares += np.roll(part, start % HOP, axis=1)
+            median = np.median(shares, axis=1, keepdims=True)
+            mad = np.maximum(np.median(np.abs(shares - median), axis=1) * 1.4826, MIN_MAD)
+            contrasts = (shares.max(axis=1) - median[:, 0]) / mad
+            t = int(contrasts.argmax())
+            if best is None or contrasts[t] > best.contrast:
+                best = GridTrace(float(contrasts[t]), codec, int(shares[t].argmax()))
     return best

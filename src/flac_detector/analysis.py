@@ -38,6 +38,11 @@ SEARCH_FROM_HZ = 8000.0
 # least DEAD_CONTENT_DB above it just below.
 DEAD_MARGIN_DB = 3.0
 DEAD_CONTENT_DB = 8.0
+# Same over a dithered floor: higher margin, but the last 500 Hz below must fall
+# by DITHER_FALL_DB (genuine bench files: 1.5 dB at most; walls: 8 to 48 dB).
+DITHER_MARGIN_DB = 6.5
+DITHER_CONTENT_DB = 6.0
+DITHER_FALL_DB = 6.0
 # Grid trace: a contrast this high is suspect (genuine bench files stay <= 4).
 GRID_CONTRAST = 10.0
 
@@ -140,6 +145,25 @@ def find_cliff(freqs: np.ndarray, level: np.ndarray, rate: int) -> tuple[float, 
     return best
 
 
+def _dead_band(
+    freqs: np.ndarray, smooth: np.ndarray, floor: float, margin: float, min_content: float, min_fall: float
+) -> tuple[float, float] | None:
+    hz_per_bin = freqs[1]
+    top = len(freqs) - int(300 / hz_per_bin)
+    live = np.nonzero(smooth[:top] > floor + margin)[0]
+    if not len(live):
+        return None
+    start = live[-1] + 1
+    if start >= top or freqs[start] < SEARCH_FROM_HZ:
+        return None
+    lo = max(0, start - int(1200 / hz_per_bin))
+    content = float(np.median(smooth[lo : start - int(200 / hz_per_bin)]) - floor)
+    fall = float(smooth[start - int(500 / hz_per_bin)] - smooth[start])
+    if content < min_content or fall < min_fall:
+        return None
+    return float(freqs[start]), content
+
+
 def find_dead_band(
     freqs: np.ndarray, level: np.ndarray, floor: float | None
 ) -> tuple[float, float] | None:
@@ -150,24 +174,17 @@ def find_dead_band(
     the quiet ones in VBR); decoded, that band holds nothing but the rounding
     noise of the bit depth. A recording, even dull, keeps some noise of its own
     above that floor.
+
+    A decoder that dithers raises that floor by ~5 dB (TPDF). A higher margin
+    alone would catch dull recordings that fade into their own dither, so it
+    also asks for a steep fall just below: an encoder's wall, not a fade.
     """
     if floor is None:
         return None
-    hz_per_bin = freqs[1]
-    smooth = _smooth(level, max(3, int(100 / hz_per_bin)))
-    top = len(freqs) - int(300 / hz_per_bin)
-    above = smooth[:top] > floor + DEAD_MARGIN_DB
-    live = np.nonzero(above)[0]
-    if not len(live):
-        return None
-    start = live[-1] + 1
-    if start >= top or freqs[start] < SEARCH_FROM_HZ:
-        return None
-    lo = max(0, start - int(1200 / hz_per_bin))
-    content = float(np.median(smooth[lo : start - int(200 / hz_per_bin)]) - floor)
-    if content < DEAD_CONTENT_DB:
-        return None
-    return float(freqs[start]), content
+    smooth = _smooth(level, max(3, int(100 / freqs[1])))
+    return _dead_band(freqs, smooth, floor, DEAD_MARGIN_DB, DEAD_CONTENT_DB, -np.inf) or _dead_band(
+        freqs, smooth, floor, DITHER_MARGIN_DB, DITHER_CONTENT_DB, DITHER_FALL_DB
+    )
 
 
 def analyze(path: str | Path) -> Verdict:
