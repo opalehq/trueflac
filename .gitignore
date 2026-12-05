@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+dist/
+# Bench audio: rebuilt by the scripts, never committed
+bench/data/
+bench/results/
