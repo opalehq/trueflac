@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1](https://github.com/opalehq/trueflac/compare/v0.1.0...v0.1.1) (2026-12-05)
+
+### Bug Fixes
+
+* **release:** show the logo and the links of the readme on PyPI ([6dc6125](https://github.com/opalehq/trueflac/commit/6dc6125743ff09a9a5941f15a73e6e5c8e6a3ec1))
+
 # [0.1.0](https://github.com/opalehq/trueflac/compare/v0.0.0...v0.1.0) (2026-12-05)
 
 * feat(detector)!: return structured verdicts and accept a cancel check ([41f3316](https://github.com/opalehq/trueflac/commit/41f33162f0365a0c1d4221d0ddd0cfdf0bc65feb))
