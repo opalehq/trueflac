@@ -158,9 +158,7 @@ def _dead_band(
     return float(freqs[start]), content
 
 
-def find_dead_band(
-    freqs: np.ndarray, level: np.ndarray, floor: float | None
-) -> tuple[float, float] | None:
+def find_dead_band(freqs: np.ndarray, level: np.ndarray, floor: float | None) -> tuple[float, float] | None:
     """Return (start Hz, content above floor dB) of a band of pure rounding noise
     reaching up to Nyquist, right above real content, or None.
 
@@ -222,7 +220,7 @@ def analyze(path: str | Path, cancel: Callable[[], bool] | None = None) -> Verdi
     except (RuntimeError, sf.LibsndfileError) as exc:
         return Verdict(str(path), Status.UNREADABLE, error=str(exc))
     contrast = trace.contrast if trace else None
-    if _grid_suspect(trace):
+    if trace is not None and _grid_suspect(trace):
         return Verdict(
             status=Status.SUSPECT, clue=Clue.GRID, codec=trace.codec, cutoff_hz=cutoff, grid_contrast=contrast, **about
         )

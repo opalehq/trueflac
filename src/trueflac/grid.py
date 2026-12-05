@@ -19,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 import numpy as np
 import soundfile as sf
@@ -98,7 +99,7 @@ def _zero_shares(signal: np.ndarray, window: np.ndarray, limits: np.ndarray, kmi
 
 
 def _limits(bits: int, window: np.ndarray) -> np.ndarray:
-    """"Zero" limits for MDCT coefficients, from the rounding noise of the bit
+    """ "Zero" limits for MDCT coefficients, from the rounding noise of the bit
     depth up to 2^-15 of full scale. A decoder computes in floating point, so
     its zeros are not always at the rounding floor (24-bit output above all)."""
     norm = np.sqrt((window**2).sum() / 2)
@@ -142,15 +143,18 @@ AGREE_STEP = {"AAC": HOP, "MP3": 576, "Vorbis": 128}
 
 def combine(codec: str, parts: list[np.ndarray]) -> GridTrace:
     """Trace from the per-chunk shares (each already rolled to file positions)."""
-    contrast, limit, start = best_contrast(sum(parts))
+    contrast, limit, start = best_contrast(np.sum(parts, axis=0))
     step = AGREE_STEP[codec]
     agree = all((int(part[limit].argmax()) - start) % step == 0 for part in parts)
     return GridTrace(contrast, codec, start, agree)
 
 
+K = TypeVar("K")  # a grid candidate: (window, channel) or channel
+
+
 def confirm(
-    codec_of: dict[object, str],
-    shares_of: Callable[[object, np.ndarray], np.ndarray],
+    codec_of: dict[K, str],
+    shares_of: Callable[[K, np.ndarray], np.ndarray],
     chunks: list[tuple[int, np.ndarray]],
     step: int,
 ) -> GridTrace | None:
@@ -167,9 +171,7 @@ def confirm(
     ranked = sorted(firsts, key=lambda c: best_contrast(firsts[c])[0], reverse=True)
     best: GridTrace | None = None
     for lead in ranked[:CONFIRM]:
-        parts = [firsts[lead]] + [
-            np.roll(shares_of(lead, chunk), start % step, axis=1) for start, chunk in chunks[1:]
-        ]
+        parts = [firsts[lead]] + [np.roll(shares_of(lead, chunk), start % step, axis=1) for start, chunk in chunks[1:]]
         best = better(best, combine(codec_of[lead], parts))
     return best
 
@@ -188,9 +190,7 @@ def grid_trace(path: str | Path) -> GridTrace | None:
     rate, bits, chunks = read
     kmin = int(FROM_HZ / (rate / 2) * _n0)
     limits = {name: _limits(bits, window) for name, window in WINDOWS.items()}
-    candidates = {
-        (name, ch): CODEC_OF_WINDOW[name] for name in WINDOWS for ch in range(chunks[0][1].shape[1])
-    }
+    candidates = {(name, ch): CODEC_OF_WINDOW[name] for name in WINDOWS for ch in range(chunks[0][1].shape[1])}
 
     def shares_of(candidate, samples):
         name, channel = candidate
