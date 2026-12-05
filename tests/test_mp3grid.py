@@ -1,7 +1,7 @@
 import numpy as np
 import soundfile as sf
 
-from flac_detector.mp3grid import GRANULE, mp3_trace, shapes
+from trueflac.mp3grid import GRANULE, mp3_trace, shapes
 
 RATE = 44100
 

@@ -1,7 +1,7 @@
 import numpy as np
 import soundfile as sf
 
-from flac_detector import analyze
+from trueflac import analyze
 
 RATE = 44100
 
@@ -38,7 +38,7 @@ def test_cut_at_21_5k_is_ok(tmp_path):
 
 
 def test_verdict_is_structured(tmp_path):
-    from flac_detector import Clue, Status
+    from trueflac import Clue, Status
 
     v = analyze(_write(tmp_path, "cut.flac", _noise(16000)))
     assert v.status is Status.SUSPECT and v.clue is Clue.CUT
@@ -47,7 +47,7 @@ def test_verdict_is_structured(tmp_path):
 
 
 def test_unreadable_file(tmp_path):
-    from flac_detector import Status
+    from trueflac import Status
 
     bad = tmp_path / "bad.flac"
     bad.write_bytes(b"not audio at all")
@@ -58,7 +58,7 @@ def test_unreadable_file(tmp_path):
 def test_cancel_stops_before_work(tmp_path):
     import pytest
 
-    from flac_detector import Cancelled
+    from trueflac import Cancelled
 
     with pytest.raises(Cancelled):
         analyze(_write(tmp_path, "full.flac", _noise(None)), cancel=lambda: True)
@@ -67,7 +67,7 @@ def test_cancel_stops_before_work(tmp_path):
 def test_cli_json_line(tmp_path, capsys):
     import json
 
-    from flac_detector.cli import main
+    from trueflac.cli import main
 
     path = _write(tmp_path, "cut.flac", _noise(16000))
     assert main(["check", "--json", str(path)]) == 1
