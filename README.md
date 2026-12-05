@@ -2,6 +2,11 @@
 
 # trueflac
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+  <img src="docs/assets/logo-light.svg" alt="trueflac logo" height="72">
+</picture>
+
 **Tells whether a FLAC file was made from an MP3, an AAC, an Opus or a Vorbis file.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/opalehq/trueflac/ci.yml?branch=main&label=CI&logo=github)](https://github.com/opalehq/trueflac/actions/workflows/ci.yml)
