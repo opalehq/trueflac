@@ -31,16 +31,27 @@ FROM_HZ = 3000.0  # count only above this: the highs are where codecs drop most
 ZERO_NOISE_FACTOR = 2.0  # "zero" = below this many rounding-noise deviations
 ZERO_LEVELS = (19, 17, 15)  # further limits, as 2^-e of full scale (2^-13 raised genuine contrasts to 6.5)
 MIN_MAD = 0.002
-CONFIRM = 2  # candidates measured on the other chunks (see confirm)
+CONFIRM = 3  # candidates measured on the other chunks (see confirm)
 BATCH = 64  # block starts per FFT batch (memory: BATCH * FRAMES * N complex)
+
+
+def _kbd(alpha: float) -> np.ndarray:
+    """Kaiser-Bessel-derived window (AAC's other long-block window)."""
+    kaiser = np.kaiser(N // 2 + 1, np.pi * alpha)
+    half = np.sqrt(np.cumsum(kaiser[:-1]) / kaiser.sum())
+    return np.concatenate([half, half[::-1]])
 
 
 def _windows() -> dict[str, np.ndarray]:
     t = np.sin(np.pi * (np.arange(N) + 0.5) / N)
-    return {"AAC": t.astype(np.float32), "Vorbis": np.sin(np.pi / 2 * t**2).astype(np.float32)}
+    windows = {"AAC sine": t, "AAC KBD": _kbd(4.0), "Vorbis": np.sin(np.pi / 2 * t**2)}
+    return {name: w.astype(np.float32) for name, w in windows.items()}
 
 
+# Window name -> codec it points at. ffmpeg's AAC answers best to KBD, Apple's
+# to the sine window; without KBD, ffmpeg's AAC was often taken for Vorbis.
 WINDOWS = _windows()
+CODEC_OF_WINDOW = {name: name.split()[0] for name in WINDOWS}
 _n0 = N // 2
 _n4 = N // 4
 _j = np.arange(_n0 // 2)
@@ -145,7 +156,8 @@ def confirm(
 ) -> GridTrace | None:
     """Measure the first chunk for every candidate (window, channel...), then
     the other chunks only for the CONFIRM most promising ones: they only
-    confirm. On the bench, confirming 1 lost 8 of ~370 detections, 2 lose none.
+    confirm. Bench: with 4 candidates, confirming 1 lost 8 of ~370 detections and
+    2 lost none; with the KBD window (6 candidates), 2 lost one Vorbis, 3 none.
 
     `shares_of(candidate, samples)` returns the shares of one chunk;
     `codec_of` maps each candidate to its codec name.
@@ -175,12 +187,14 @@ def grid_trace(path: str | Path) -> GridTrace | None:
         return None
     rate, bits, chunks = read
     kmin = int(FROM_HZ / (rate / 2) * _n0)
-    limits = {codec: _limits(bits, window) for codec, window in WINDOWS.items()}
-    candidates = {(codec, ch): codec for codec in WINDOWS for ch in range(chunks[0][1].shape[1])}
+    limits = {name: _limits(bits, window) for name, window in WINDOWS.items()}
+    candidates = {
+        (name, ch): CODEC_OF_WINDOW[name] for name in WINDOWS for ch in range(chunks[0][1].shape[1])
+    }
 
     def shares_of(candidate, samples):
-        codec, channel = candidate
-        return _zero_shares(samples[:, channel], WINDOWS[codec], limits[codec], kmin)
+        name, channel = candidate
+        return _zero_shares(samples[:, channel], WINDOWS[name], limits[name], kmin)
 
     # Block starts are the same along the whole track only modulo HOP, so each
     # chunk is rolled to its own position in the file.
