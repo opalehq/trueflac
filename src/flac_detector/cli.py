@@ -9,6 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .analysis import analyze
+from .verdict import describe
 
 EXTENSIONS = {".flac", ".wav", ".aiff", ".aif"}
 
@@ -35,11 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     suspects = 0
     for path in _files(args.paths):
         v = analyze(path)
-        suspects += v.status == "suspect"
+        suspects += v.suspect
         if args.json:
             print(json.dumps(asdict(v)))
         else:
-            print(f"{v.status:10} {path.name}  {v.reason}")
+            print(f"{v.status.value:10} {path.name}  {describe(v)}")
     return 1 if suspects else 0
 
 

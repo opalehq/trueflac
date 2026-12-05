@@ -1,5 +1,6 @@
 """Detect FLAC files made from a lossy source."""
 
-from .analysis import Verdict, analyze
+from .analysis import analyze
+from .verdict import Cancelled, Clue, Status, Verdict, describe
 
-__all__ = ["Verdict", "analyze"]
+__all__ = ["Cancelled", "Clue", "Status", "Verdict", "analyze", "describe"]

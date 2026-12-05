@@ -11,7 +11,7 @@ can show a cutoff too.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +19,7 @@ import soundfile as sf
 
 from .grid import GridTrace, grid_trace
 from .mp3grid import mp3_trace
+from .verdict import Cancelled, Clue, Status, Verdict
 
 NFFT = 8192
 SEGMENTS = 8
@@ -46,18 +47,6 @@ DITHER_CONTENT_DB = 6.0
 DITHER_FALL_DB = 6.0
 # Grid trace: a contrast this high is suspect (genuine bench files stay <= 4).
 GRID_CONTRAST = 10.0
-
-
-@dataclass(frozen=True)
-class Verdict:
-    path: str
-    status: str  # "ok", "suspect" or "unreadable"
-    cutoff_hz: float | None
-    drop_db: float | None
-    sample_rate: int | None
-    reason: str
-    grid_contrast: float | None = None
-    codec: str | None = None
 
 
 BITS = {"PCM_S8": 8, "PCM_U8": 8, "PCM_16": 16, "PCM_24": 24}
@@ -192,34 +181,45 @@ def _grid_suspect(trace: GridTrace | None) -> bool:
     return trace is not None and trace.agree and trace.contrast >= GRID_CONTRAST
 
 
-def analyze(path: str | Path) -> Verdict:
+def analyze(path: str | Path, cancel: Callable[[], bool] | None = None) -> Verdict:
+    """Analyze one file. Never prints. A file soundfile cannot read gives an
+    UNREADABLE verdict; `cancel` is checked between stages (a stage lasts well
+    under a second) and raises Cancelled when it returns True. Safe to call
+    from several threads at once."""
+
+    def check() -> None:
+        if cancel is not None and cancel():
+            raise Cancelled(str(path))
+
+    check()
     try:
+        info = sf.info(str(path))
+        about = dict(
+            path=str(path),
+            sample_rate=info.samplerate,
+            bit_depth=BITS.get(info.subtype),
+            channels=info.channels,
+            seconds=info.duration,
+        )
         freqs, level, rate, floor = average_spectrum(path)
         found = [c for c in (find_cliff(freqs, level, rate), find_dead_band(freqs, level, floor)) if c]
-        cliff = min(found) if found else None
-        cutoff, drop = cliff if cliff else (None, None)
+        cutoff = min(found)[0] if found else None
         if cutoff is not None and cutoff < SUSPECT_RATIO * min(rate / 2, 22050):
-            return Verdict(
-                str(path), "suspect", cutoff, drop, rate, f"Highs cut at {cutoff / 1000:.1f} kHz, like a lossy file"
-            )
+            return Verdict(status=Status.SUSPECT, clue=Clue.CUT, cutoff_hz=cutoff, **about)
         # The grids cost more: only when the highs told nothing. MP3 first
         # (commonest fake), the AAC/Vorbis grid only when MP3 found nothing.
+        check()
         trace = mp3_trace(path)
         if not _grid_suspect(trace):
+            check()
             other = grid_trace(path)
             if other and (trace is None or (other.agree, other.contrast) > (trace.agree, trace.contrast)):
                 trace = other
     except (RuntimeError, sf.LibsndfileError) as exc:
-        return Verdict(str(path), "unreadable", None, None, None, str(exc))
+        return Verdict(str(path), Status.UNREADABLE, error=str(exc))
     contrast = trace.contrast if trace else None
-    common = dict(path=str(path), cutoff_hz=cutoff, drop_db=drop, sample_rate=rate, grid_contrast=contrast)
     if _grid_suspect(trace):
         return Verdict(
-            status="suspect",
-            reason=f"Block traces of a lossy encoder ({trace.codec}-like)",  # codec: MP3, AAC or Vorbis
-            codec=trace.codec,
-            **common,
+            status=Status.SUSPECT, clue=Clue.GRID, codec=trace.codec, cutoff_hz=cutoff, grid_contrast=contrast, **about
         )
-    if cutoff is None:
-        return Verdict(status="ok", reason="No cutoff in the highs", **common)
-    return Verdict(status="ok", reason=f"Highs end at {cutoff / 1000:.1f} kHz, as on a CD", **common)
+    return Verdict(status=Status.OK, cutoff_hz=cutoff, grid_contrast=contrast, **about)
