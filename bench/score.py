@@ -21,7 +21,8 @@ def main() -> None:
         count += len(verdicts)
         sus = [v for v in verdicts if v.status == "suspect"]
         cuts = sorted(round(v.cutoff_hz / 1000, 1) for v in verdicts if v.cutoff_hz)
-        print(f"{name:16} {len(sus):>8} {len(verdicts):>6}   {cuts}")
+        grid = max((v.grid_contrast or 0) for v in verdicts)
+        print(f"{name:16} {len(sus):>8} {len(verdicts):>6}   max grid {grid:5.1f}   {cuts}")
         if name == "genuine":
             for v in sus:
                 print("   FALSE ACCUSATION:", Path(v.path).name, v.reason)
