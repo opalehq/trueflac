@@ -1,0 +1,76 @@
+# Documentation site of trueflac, built with Kiln (https://github.com/Laidwin/kiln).
+#   Preview: docker run --rm -it -p 4321:4321 -v "$PWD":/project ghcr.io/laidwin/kiln:v1 serve
+#   Build:   docker run --rm -v "$PWD":/project ghcr.io/laidwin/kiln:v1 build   (into site/)
+# The Python reference needs api.json first (see docs/contribute/development.md).
+title: trueflac
+description: Documentation of trueflac, which tells whether a FLAC file was made from a lossy file.
+logo:
+  light: docs/assets/logo-light.svg
+  dark: docs/assets/logo-dark.svg
+  alt: trueflac
+accent: "#4FB8FF"
+social:
+  github: https://github.com/opalehq/trueflac
+
+# Colors of the Opale art direction, as in the Fret and S.O.K docs. The borders are the hairline
+# color ("line") laid over the background.
+theme:
+  light:
+    background: "#F4F3EF"
+    surface: "#FFFFFF"
+    text: "#1B1B19"
+    mutedText: "#5D5C57"
+    border: "#E3E2DE"
+  dark:
+    background: "#080808"
+    surface: "#121211"
+    text: "#F3F2EF"
+    mutedText: "#A9A7A1"
+    border: "#191919"
+# Where the site is published (opalehq.github.io/trueflac): needed for the sitemap.
+site: https://opalehq.github.io
+fonts:
+  body: docs/assets/fonts/Geist-Variable.woff2
+  mono: docs/assets/fonts/GeistMono-Variable.woff2
+css: docs/assets/trueflac.css
+
+nav:
+  - { label: Guide, link: /guide/what-is-trueflac/ }
+  - { label: How it works, link: /explain/how-it-works/ }
+  - { label: Python API, link: /api/ }
+  - { label: Contribute, link: /contribute/development/ }
+  - label: Project
+    items:
+      - { label: Changelog, link: /project/changelog/ }
+      - { label: Roadmap, link: /project/roadmap/ }
+      - { label: Releases, link: "https://github.com/opalehq/trueflac/releases" }
+
+include:
+  - { file: CHANGELOG.md, slug: project/changelog }
+
+# Written by griffe from the docstrings (src/trueflac), in CI by the docs workflow.
+api:
+  python: api.json
+  exclude: [trueflac.cli, trueflac.grid, trueflac.mp3grid]
+
+sidebar:
+  - label: Getting started
+    items:
+      - guide/what-is-trueflac
+      - guide/installation
+      - guide/command-line
+      - guide/python
+  - label: Understanding
+    items:
+      - explain/how-it-works
+      - explain/results
+      - explain/references
+  - label: Contributing
+    items:
+      - contribute/development
+      - contribute/bench
+      - contribute/releasing
+  - label: Project
+    items:
+      - project/roadmap
+      - project/changelog

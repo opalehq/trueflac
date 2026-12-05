@@ -1,4 +1,4 @@
-"""Command line: flac-detector check <file or folder>..."""
+"""Command line: trueflac check <file or folder>..."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from . import __version__
 from .analysis import analyze
+from .verdict import describe
 
 EXTENSIONS = {".flac", ".wav", ".aiff", ".aif"}
 
@@ -25,7 +27,8 @@ def _files(paths: list[str]) -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="flac-detector")
+    parser = argparse.ArgumentParser(prog="trueflac")
+    parser.add_argument("--version", action="version", version=f"trueflac {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check", help="analyze files or folders")
     check.add_argument("paths", nargs="+")
@@ -35,11 +38,11 @@ def main(argv: list[str] | None = None) -> int:
     suspects = 0
     for path in _files(args.paths):
         v = analyze(path)
-        suspects += v.status == "suspect"
+        suspects += v.suspect
         if args.json:
             print(json.dumps(asdict(v)))
         else:
-            print(f"{v.status:10} {path.name}  {v.reason}")
+            print(f"{v.status.value:10} {path.name}  {describe(v)}")
     return 1 if suspects else 0
 
 
