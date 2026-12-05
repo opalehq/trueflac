@@ -46,7 +46,8 @@ DEAD_CONTENT_DB = 8.0
 DITHER_MARGIN_DB = 6.5
 DITHER_CONTENT_DB = 6.0
 DITHER_FALL_DB = 6.0
-# Grid trace: a contrast this high is suspect (genuine bench files stay <= 4).
+# Grid trace: a contrast this high is suspect (genuine files of the bench and of
+# real albums stay under 6).
 GRID_CONTRAST = 10.0
 
 
