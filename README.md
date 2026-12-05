@@ -10,10 +10,16 @@ flac-detector check ~/Music/Album/
 
 ## How it works
 
-- **v0 (now)**: average spectrum on a few seconds at several points of the track;
-  a sharp low-pass well below Nyquist (16 kHz, 19 kHz, 20 kHz...) is suspect.
-- **v1 (planned)**: traces of the MP3 encoder in the spectrum (Derrien, AES 2015/2019)
-  for the high bit rates a cutoff misses.
+1. **Cut highs**: average spectrum on a few seconds at several points of the track.
+   A sharp low-pass below 20.3 kHz (at 44.1 kHz), or highs sitting on the exact
+   rounding-noise floor of the bit depth, is suspect.
+2. **Codec grid** (`grid.py`), when the highs told nothing: AAC and Vorbis zero the
+   MDCT coefficients they find inaudible. Analysed with the same transform at the
+   same block start, a decoded file shows those zeros again; a recording has no
+   preferred start. After Derrien et al. (AES 2015, 2019).
+
+Not covered yet: MP3 at high bit rates when it keeps the full band (MP3 uses a
+different filter bank).
 
 ## Bench
 
