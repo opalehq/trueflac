@@ -46,7 +46,7 @@ its own as a command and a Python library.
 - **Light.** numpy and soundfile, nothing else. About 1.5 s for a genuine track on an Apple
   Silicon Mac, half that on four threads.
 - **Made for applications.** Verdicts are data that an app words in its own language,
-  analyses can be cancelled, and it is safe to run on several threads.
+  analyses can be canceled, and it is safe to run on several threads.
 
 ## 📥 Install
 
@@ -138,7 +138,7 @@ rounding noise of its bit depth, while a recording, even a 78 rpm disc or a quie
 little noise of its own. A sharp fall to that floor below 20.3 kHz is suspect.
 
 **2. Codec grid**, when the highs tell nothing. An encoder cuts the sound into blocks, moves each
-block to frequencies with a fixed transform and sets to zero what it finds inaudible. Analysed
+block to frequencies with a fixed transform and sets to zero what it finds inaudible. Analyzed
 with the same transform, at the same block start, the decoded file shows those zeros again.
 A recording has no preferred start: every start looks the same. This idea comes from the
 "inverse decoder" of Herre and Schug and from the detectors of Derrien and his co-authors (see

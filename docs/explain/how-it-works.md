@@ -39,7 +39,7 @@ elsewhere.
 
 An encoder cuts the sound into blocks, moves each block to frequencies with a fixed transform,
 and quantizes the coefficients: many of them, judged inaudible, become exactly zero. The decoder
-runs the inverse transform. So, when the decoded file is analysed again **with the same transform,
+runs the inverse transform. So, when the decoded file is analyzed again **with the same transform,
 at the same block start**, those zeros come back. At any other start they are smeared over all the
 coefficients. A recording has no preferred start: every start looks the same.
 

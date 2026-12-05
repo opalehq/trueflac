@@ -1,6 +1,6 @@
 ---
 title: Python
-description: Use trueflac as a library, word its verdicts in your own language, cancel and parallelise analyses.
+description: Use trueflac as a library, word its verdicts in your own language, cancel and parallelize analyses.
 ---
 
 ```python
@@ -40,7 +40,7 @@ verdict into a dictionary ready for JSON.
 `describe(verdict)` gives the English line the command line prints. An application in another
 language builds its own sentence from the fields instead.
 
-## Cancelling
+## Canceling
 
 `analyze()` takes an optional `cancel` callable. It is checked between the stages of the analysis,
 each well under a second; when it returns `True`, `analyze()` raises `Cancelled`:
@@ -73,5 +73,5 @@ with ThreadPoolExecutor(max_workers=4) as pool:
             print(verdict.path, verdict.clue, verdict.codec)
 ```
 
-On the bench, four threads analyse a genuine track in 0.75 s instead of 1.5 s on an Apple Silicon
+On the bench, four threads analyze a genuine track in 0.75 s instead of 1.5 s on an Apple Silicon
 Mac.

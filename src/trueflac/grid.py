@@ -2,7 +2,7 @@
 
 AAC and Vorbis code a track as blocks of an MDCT (2048 samples, hop 1024 for
 long blocks) and set to zero every coefficient too weak to be heard. Decoded,
-the track still holds those zeros, but only when it is analysed with the same
+the track still holds those zeros, but only when it is analyzed with the same
 transform, the same window and the same block start. So we compute the MDCT
 at every possible start (0 to 1023 samples) and count the coefficients that sit
 at the level of rounding noise:

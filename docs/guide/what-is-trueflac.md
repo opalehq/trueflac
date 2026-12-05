@@ -27,7 +27,7 @@ genuine file. A threshold is only accepted when no genuine file of the
 
 1. **Cut highs.** An encoder throws away the highs it finds inaudible. Above that point, a decoded
    file holds nothing but the rounding noise of its bit depth.
-2. **Codec grid.** An encoder works on blocks and sets to zero what it finds inaudible. Analysed
+2. **Codec grid.** An encoder works on blocks and sets to zero what it finds inaudible. Analyzed
    with the same transform at the same block start, the decoded file shows those zeros again.
 
 The second clue is what catches the files that keep their highs: MP3 V0 and 320 kbit/s, AAC 256,
@@ -44,5 +44,5 @@ Vorbis. [How it works](/explain/how-it-works/) explains both.
 ## Who uses it
 
 trueflac is the engine of the fake FLAC check in [S.O.K](https://github.com/opalehq/S.O.K), the
-media organiser of the Opale family. It works on its own as a [command](/guide/command-line/) and
+media organizer of the Opale family. It works on its own as a [command](/guide/command-line/) and
 a [Python library](/guide/python/).
