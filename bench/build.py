@@ -42,6 +42,20 @@ CODECS = {
     "vorbis_q6": (None, "ogg"),  # oggenc: Homebrew ffmpeg has no libvorbis
 }
 
+# Plain decoding: ffmpeg to 16 bits, no dither.
+PLAIN_DECODE = ["-ar", "44100", "-sample_fmt", "s16"]
+# Other decoders, as players and converters do it: group -> (codec, decode args)
+VARIANTS = {
+    "mp3_128_tpdf": ("mp3_128", ["-af", "aresample=44100:dither_method=triangular", "-sample_fmt", "s16"]),
+    "mp3_320_tpdf": ("mp3_320", ["-af", "aresample=44100:dither_method=triangular", "-sample_fmt", "s16"]),
+    "aac_256_tpdf": ("aac_256", ["-af", "aresample=44100:dither_method=triangular", "-sample_fmt", "s16"]),
+    "vorbis_q6_tpdf": ("vorbis_q6", ["-af", "aresample=44100:dither_method=triangular", "-sample_fmt", "s16"]),
+    "mp3_192_shaped": ("mp3_192", ["-af", "aresample=44100:dither_method=shibata", "-sample_fmt", "s16"]),
+    "aac_apple_256_shaped": ("aac_apple_256", ["-af", "aresample=44100:dither_method=shibata", "-sample_fmt", "s16"]),
+    "mp3_256_24bit": ("mp3_256", ["-ar", "44100", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]),
+    "aac_256_24bit": ("aac_256", ["-ar", "44100", "-sample_fmt", "s32", "-bits_per_raw_sample", "24"]),
+}
+
 
 def run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -81,27 +95,51 @@ def build_genuine() -> None:
                  str(out)])
 
 
+# Genuine clips as a CD master leaves them: a small gain change, then dither.
+GENUINE_VARIANTS = {
+    "genuine_tpdf": ["-af", "volume=0.94,aresample=44100:dither_method=triangular", "-sample_fmt", "s16"],
+    "genuine_shaped": ["-af", "volume=0.94,aresample=44100:dither_method=shibata", "-sample_fmt", "s16"],
+}
+
+
+def build_genuine_variants() -> None:
+    for group, args in GENUINE_VARIANTS.items():
+        folder = DATA / group
+        folder.mkdir(parents=True, exist_ok=True)
+        for clip in sorted(GENUINE.glob("*.flac")):
+            out = folder / clip.name
+            if not out.exists():
+                run(["ffmpeg", "-y", "-i", str(clip), "-vn", *args, str(out)])
+        print("genuine", group, len(list(folder.glob("*.flac"))), flush=True)
+
+
+def encode(clip: Path, codec: str, lossy: Path) -> None:
+    args, _ = CODECS[codec]
+    if args is None:
+        run(["oggenc", "-Q", "-q", "6", "-o", str(lossy), str(clip)])
+    else:
+        run(["ffmpeg", "-y", "-i", str(clip), "-vn", *args, str(lossy)])
+
+
 def build_fakes() -> None:
     clips = sorted(GENUINE.glob("*.flac"))
+    groups = {name: (name, PLAIN_DECODE) for name in CODECS} | VARIANTS
     with tempfile.TemporaryDirectory() as tmp:
-        for codec, (args, ext) in CODECS.items():
-            folder = FAKES / codec
+        for group, (codec, decode) in groups.items():
+            folder = FAKES / group
             folder.mkdir(parents=True, exist_ok=True)
             for clip in clips:
                 out = folder / clip.name
                 if out.exists():
                     continue
-                lossy = Path(tmp) / f"x.{ext}"
-                if args is None:
-                    run(["oggenc", "-Q", "-q", "6", "-o", str(lossy), str(clip)])
-                else:
-                    run(["ffmpeg", "-y", "-i", str(clip), "-vn", *args, str(lossy)])
-                run(["ffmpeg", "-y", "-i", str(lossy), "-vn", "-ar", "44100",
-                     "-sample_fmt", "s16", str(out)])
-            print("fakes", codec, len(list(folder.glob("*.flac"))), flush=True)
+                lossy = Path(tmp) / f"x.{CODECS[codec][1]}"
+                encode(clip, codec, lossy)
+                run(["ffmpeg", "-y", "-i", str(lossy), "-vn", *decode, str(out)])
+            print("fakes", group, len(list(folder.glob("*.flac"))), flush=True)
 
 
 if __name__ == "__main__":
     build_genuine()
+    build_genuine_variants()
     build_fakes()
     sys.exit(0)
