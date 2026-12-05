@@ -1,38 +1,88 @@
+<div align="center">
+
 # trueflac
 
-Tells whether a FLAC file (or WAV, AIFF) was made from a lossy source: MP3,
-AAC, Opus or Vorbis converted back to lossless.
+**Tells whether a FLAC file was made from an MP3, an AAC, an Opus or a Vorbis file.**
 
-The answer is **suspect**, never "fake": an old recording or a filtered master
-can look the same. trueflac would rather miss a fake than accuse a genuine file.
+[![CI](https://img.shields.io/github/actions/workflow/status/opalehq/trueflac/ci.yml?branch=main&label=CI&logo=github)](https://github.com/opalehq/trueflac/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/trueflac)](https://pypi.org/project/trueflac/)
+![Python](https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-```console
-$ trueflac check ~/Music/Album/
-ok         01 - Intro.flac  No sign of a lossy source
-suspect    02 - Single.flac  Block grid of a lossy encoder (MP3)
-suspect    03 - Demo.flac  Highs cut at 16.0 kHz, like a lossy file
-```
+[Why](#-why-trueflac) • [Install](#-install) • [Command line](#-command-line) • [Python](#-python) •
+[How it works](#-how-it-works) • [Results](#-results) • [References](#-references)
 
-## Install
+</div>
+
+---
+
+## 👋 Why trueflac?
+
+A FLAC file promises the sound of the CD. Converting an MP3 to FLAC keeps that promise on the
+label only: the file is bigger, the sound is the MP3's. Music shared online, old downloads and
+"lossless" packs often hold such files, and nothing in their tags says so.
+
+trueflac looks at the sound itself and answers **suspect** or **ok** for each file. It never says
+"fake": an old recording or a filtered master can look like a lossy file. When in doubt it keeps
+quiet, so a genuine file is never accused on its word: on its bench, no genuine file is flagged.
+
+It is the engine of the fake FLAC check in [S.O.K](https://github.com/opalehq/S.O.K), and works on
+its own as a command and a Python library.
+
+## ✨ Features
+
+- **Two independent clues.** The highs cut like an encoder does, or the block grid of the encoder
+  still in the sound. The second one catches what the first cannot see: MP3 V0 and 320 kbit/s,
+  AAC 256, Vorbis.
+- **Names the codec** when it finds its grid: MP3, AAC or Vorbis.
+- **FLAC, WAV and AIFF**, 16 or 24 bits, 44.1 to 96 kHz, mono or stereo.
+- **Read only.** It never writes, moves or deletes a file, and never goes on the network.
+- **Light.** numpy and soundfile, nothing else. About 1.5 s for a genuine track on an Apple
+  Silicon Mac, half that on four threads.
+- **Made for applications.** Verdicts are data that an app words in its own language,
+  analyses can be cancelled, and it is safe to run on several threads.
+
+## 📥 Install
 
 ```console
 pip install trueflac
 ```
 
-Python 3.11 or later. It needs only numpy and soundfile (which ships its own
-libsndfile on Linux, macOS and Windows).
+Or as a command only, with [uv](https://docs.astral.sh/uv/): `uv tool install trueflac`.
 
-## Command line
+Python 3.11 or later. soundfile ships its own libsndfile on Linux, macOS and Windows.
+
+## 💻 Command line
+
+```console
+$ trueflac check Album/
+ok         01 - Echoplex (CD).flac  No sign of a lossy source
+suspect    02 - Echoplex (from MP3 128).flac  Highs cut at 16.6 kHz, like a lossy file
+suspect    03 - Echoplex (from MP3 V0).flac  Block grid of a lossy encoder (MP3)
+suspect    04 - Echoplex (from AAC 256).flac  Block grid of a lossy encoder (AAC)
+suspect    05 - Echoplex (from Vorbis q6).flac  Block grid of a lossy encoder (Vorbis)
+```
+
+This is a real run on one clip of the bench (Nine Inch Nails, *The Slip*) and four fakes made
+from it. Only the MP3 128 lost its highs; the three others keep them and are seen through their
+grid.
 
 ```console
 trueflac check <file or folder>... [--json]
+trueflac --version
 ```
 
-Folders are searched for `.flac`, `.wav`, `.aiff` and `.aif` files. `--json`
-prints one JSON object per file. The exit code is 1 when a file is suspect,
-0 otherwise.
+Folders are searched for `.flac`, `.wav`, `.aiff` and `.aif` files. `--json` prints one JSON object
+per file:
 
-## Python
+```console
+$ trueflac check --json "Album/02 - Echoplex (from MP3 128).flac"
+{"path": "Album/02 - Echoplex (from MP3 128).flac", "status": "suspect", "clue": "cut", "codec": null, "cutoff_hz": 16618.24951171875, "grid_contrast": null, "sample_rate": 44100, "bit_depth": 16, "channels": 2, "seconds": 60.0, "error": null}
+```
+
+The exit code is 1 when a file is suspect, 0 otherwise.
+
+## 🐍 Python
 
 ```python
 from trueflac import Clue, Status, analyze
@@ -45,8 +95,7 @@ if verdict.status is Status.SUSPECT:
         print(f"made from {verdict.codec}")  # "MP3", "AAC" or "Vorbis"
 ```
 
-A `Verdict` holds data, not sentences, so an application can word it in its own
-language:
+A `Verdict` holds data, not sentences, so an application can word it in its own language:
 
 | Field | Meaning |
 | --- | --- |
@@ -60,9 +109,9 @@ language:
 
 `describe(verdict)` gives the English line the command line prints.
 
-`analyze()` never prints and is safe to call from several threads (about twice
-as fast on four). It takes an optional `cancel` callable, checked between its
-stages; when it returns `True`, `analyze()` raises `Cancelled`:
+`analyze()` never prints, never raises on a broken file (the verdict is `unreadable`) and is safe
+to call from several threads. It takes an optional `cancel` callable, checked between its stages;
+when it returns `True`, `analyze()` raises `Cancelled`:
 
 ```python
 import threading
@@ -75,61 +124,125 @@ except Cancelled:
     ...
 ```
 
-## How it works
+## 🔬 How it works
 
-1. **Cut highs.** The average spectrum, taken at several points of the track. An
-   encoder throws the highs away: above its low-pass, a decoded file holds nothing
-   but the rounding noise of its bit depth. A sharp cut below 20.3 kHz is suspect.
-2. **Codec grid**, when the highs tell nothing (MP3 V0, 320 kbit/s, AAC...). An
-   encoder sets to zero the coefficients it finds inaudible. Analysed with the
-   same transform at the same block start, the decoded file shows those zeros
-   again; a recording has no preferred start. trueflac tries every start for MP3
-   (its 576 granule lines are rebuilt from the standard) and for AAC and Vorbis
-   (MDCT 2048), and only trusts a grid that two separate parts of the track agree
-   on. Idea after Derrien et al. (AES).
+**1. Cut highs.** trueflac averages the spectrum at eight points of the track. An encoder throws
+away the highs it finds inaudible: above its low-pass, a decoded file holds nothing but the
+rounding noise of its bit depth, while a recording, even a 78 rpm disc or a quiet piano, keeps a
+little noise of its own. A sharp fall to that floor below 20.3 kHz is suspect.
 
-## Results
+**2. Codec grid**, when the highs tell nothing. An encoder cuts the sound into blocks, moves each
+block to frequencies with a fixed transform and sets to zero what it finds inaudible. Analysed
+with the same transform, at the same block start, the decoded file shows those zeros again.
+A recording has no preferred start: every start looks the same. This idea comes from the
+"inverse decoder" of Herre and Schug and from the detectors of Derrien and his co-authors (see
+[References](#-references)).
 
-On a bench of 22 genuine clips (rock, piano, 78 rpm transfers) and the same
-clips encoded and decoded back, with flac-detective 2.6.1 on the same files for
-reference:
+trueflac tries every start:
 
-| Files (out of 22) | trueflac | flac-detective |
+- **MP3**: its 576 lines per granule are rebuilt from the standard (polyphase filter bank, 18-point
+  MDCT, alias butterflies) and checked against the minimp3 decoder.
+- **AAC and Vorbis**: a 2048-point MDCT with the windows their encoders use (sine and
+  Kaiser-Bessel derived for AAC, the Vorbis power window).
+
+A grid counts only when it stands far above all other starts (a contrast of 10, where genuine
+tracks stay under 6) and when two separate parts of the track agree on where it starts.
+
+## 📊 Results
+
+On a bench of 22 genuine clips (rock, solo piano, 78 rpm transfers) and the same clips encoded and
+decoded back, with [flac-detective](https://github.com/Guillain-RDCDE/FLAC_Detective) 2.6.1 run on
+the same files for reference:
+
+| Files flagged (out of 22) | trueflac | flac-detective |
 | --- | --- | --- |
-| Genuine, flagged by mistake | **0** | 0 |
-| MP3 128 / 192 / 256 / 320 / V0 | **22 / 22 / 21 / 21 / 22** | 4 / 5 / 0 / 0 / 0 |
-| AAC (ffmpeg / Apple) | **19 / 18** | 12 / 0 |
+| **Genuine** (false accusations) | **0** | 0 |
+| MP3 128 / 192 / 256 / 320 kbit/s | **22 / 22 / 21 / 21** | 4 / 5 / 0 / 0 |
+| MP3 V0 | **22** | 0 |
+| AAC 256 (ffmpeg / Apple) | **19 / 18** | 12 / 0 |
 | Opus 192 | **17** | 12 |
 | Vorbis q6 | **22** | 21 |
+| Time per file | **0.9 s** | 2.7 s |
 
-Also checked: dithered and 24-bit decodes, 48 and 96 kHz, mono, 3-second clips,
-WAV and AIFF, with no genuine file flagged. About 1.5 s for a genuine track (the
-longest case: every test runs).
+Also measured, with no genuine file flagged: decodes with dither or to 24 bits, genuine clips
+with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an Apple Silicon Mac
+(average over the bench; a genuine track takes the longest, about 1.5 s, since every test runs).
 
-**Known limits.** Opus is only seen through its cut (it is resampled from 48 kHz,
-which blurs its grid). Noise-shaped dither can hide an AAC. Very quiet highs (solo
-piano) leave little to measure.
+**Known limits**
 
-## Bench
+- **Opus** is only seen through its cut: it works at 48 kHz, and the resampling back to 44.1 kHz
+  blurs its grid.
+- **Noise-shaped dither** fills the highs and can hide an AAC (Apple AAC: 11 of 22).
+- **Very quiet highs** (solo piano) leave little to measure.
+- **Lossy at the source**: a phone recording or a master made from MP3 is reported suspect, and
+  rightly so, even when the shop sells it as lossless.
+- A bench of 22 clips is small. Report a wrong verdict: it is how the bench grows.
 
-`bench/` rebuilds the clips above from public archive.org recordings and scores
-trueflac on them. No audio is committed. See [bench/README.md](bench/README.md).
+## 🧪 Bench
 
-## Development
+[`bench/`](bench/README.md) rebuilds every clip above from recordings freely available on the
+Internet Archive and scores trueflac on them. No audio is committed.
+
+## 🧑‍💻 For developers
 
 ```console
-uv sync                 # Python 3.13 and the dev tools, from uv.lock
+uv sync
 uv run pytest
 uv run ruff check src tests bench scripts
 uv run mypy src
 ```
 
-## Credits
+[uv](https://docs.astral.sh/uv/) installs Python 3.13 and the development tools from `uv.lock`.
+Rules, the bench and commit conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The MP3 synthesis window (ISO/IEC 11172-3) was read back from
-[minimp3](https://github.com/lieff/minimp3) (CC0), and the MP3 line shapes were
-checked against it.
+## 🛠️ Roadmap
 
-## Licence
+- More genuine music in the bench, from more styles and eras.
+- Opus through its own grid, before resampling.
+- Fake high resolution: a CD file blown up to 96 kHz or 24 bits.
 
-MIT, see [LICENSE](LICENSE).
+## 📚 References
+
+Detection of lossy coding in decoded audio:
+
+- J. Herre, M. Schug, *Analysis of Decompressed Audio: The "Inverse Decoder"*, AES 109th
+  Convention, paper 5256, 2000. [AES E-Library](https://aes.org/publications/elibrary-page/?id=9082)
+- S. Moehrs, J. Herre, R. Geiger, *Analysing Decompressed Audio with the "Inverse Decoder":
+  Towards an Operative Algorithm*, AES 112th Convention, paper 5576, 2002.
+  [AES E-Library](https://aes.org/publications/elibrary-page/?id=11346)
+- J. Lacroix, Y. Prime, A. Remy, O. Derrien, *Lossless Audio Checker: A Software for the
+  Detection of Upscaling, Upsampling, and Transcoding in Lossless Musical Tracks*, AES 139th
+  Convention, 2015. [AES E-Library](https://aes.org/publications/elibrary-page/?id=17972)
+- O. Derrien, *Detection of Genuine Lossless Audio Files: Application to the MPEG-AAC Codec*,
+  Journal of the Audio Engineering Society, vol. 67, no. 3, pp. 116–123, 2019.
+  [AES E-Library](https://aes.org/publications/elibrary/elibrary-page/?id=19892)
+
+trueflac follows the idea of these papers (look for the coder's transform grid in the decoded
+sound); its code is written from the codec specifications below, not from theirs.
+
+Codecs:
+
+- ISO/IEC 11172-3:1993, *Coding of moving pictures and associated audio, Part 3: Audio* (MPEG-1
+  Layer III). The synthesis window was read back from [minimp3](https://github.com/lieff/minimp3)
+  (CC0), and the line shapes checked against it.
+- ISO/IEC 13818-7, *Advanced Audio Coding (AAC)*: sine and Kaiser-Bessel derived windows. The
+  ffmpeg AAC encoder uses the KBD window with alpha 4 for long blocks
+  ([libavcodec/aactab.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavcodec/aactab.c)).
+- Xiph.Org, [*Vorbis I specification*](https://www.xiph.org/vorbis/doc/Vorbis_I_spec.html),
+  section 4.3.1: the window slope y = sin(π/2 · sin²((x + 0.5)/n · π)).
+
+Tools:
+
+- [flac-detective](https://github.com/Guillain-RDCDE/FLAC_Detective), the reference in the
+  results above.
+- [libsndfile](https://libsndfile.github.io/libsndfile/) through
+  [soundfile](https://github.com/bastibe/python-soundfile), to read the files.
+
+## 🤝 Contribution
+
+Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). A wrong verdict is
+the most useful report. Security problems go through [SECURITY.md](SECURITY.md).
+
+## 📄 License
+
+MIT, see [LICENSE](LICENSE). trueflac is part of [Opale](https://github.com/opalehq).
