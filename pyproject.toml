@@ -1,6 +1,6 @@
 [project]
 name = "trueflac"
-version = "0.0.0"
+version = "0.1.0"
 description = "Tells whether a FLAC (or WAV, AIFF) file was made from a lossy source: MP3, AAC, Opus, Vorbis."
 authors = [
     {name = "Opale"}
