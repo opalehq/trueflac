@@ -16,6 +16,7 @@ Idea after Derrien et al. (AES 2015, 2019) on MDCT-domain traces.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,6 +31,7 @@ FROM_HZ = 3000.0  # count only above this: the highs are where codecs drop most
 ZERO_NOISE_FACTOR = 2.0  # "zero" = below this many rounding-noise deviations
 ZERO_LEVELS = (19, 17, 15)  # further limits, as 2^-e of full scale (2^-13 raised genuine contrasts to 6.5)
 MIN_MAD = 0.002
+CONFIRM = 2  # candidates measured on the other chunks (see confirm)
 BATCH = 64  # block starts per FFT batch (memory: BATCH * FRAMES * N complex)
 
 
@@ -135,6 +137,31 @@ def combine(codec: str, parts: list[np.ndarray]) -> GridTrace:
     return GridTrace(contrast, codec, start, agree)
 
 
+def confirm(
+    codec_of: dict[object, str],
+    shares_of: Callable[[object, np.ndarray], np.ndarray],
+    chunks: list[tuple[int, np.ndarray]],
+    step: int,
+) -> GridTrace | None:
+    """Measure the first chunk for every candidate (window, channel...), then
+    the other chunks only for the CONFIRM most promising ones: they only
+    confirm. On the bench, confirming 1 lost 8 of ~370 detections, 2 lose none.
+
+    `shares_of(candidate, samples)` returns the shares of one chunk;
+    `codec_of` maps each candidate to its codec name.
+    """
+    first_start, first = chunks[0]
+    firsts = {c: np.roll(shares_of(c, first), first_start % step, axis=1) for c in codec_of}
+    ranked = sorted(firsts, key=lambda c: best_contrast(firsts[c])[0], reverse=True)
+    best: GridTrace | None = None
+    for lead in ranked[:CONFIRM]:
+        parts = [firsts[lead]] + [
+            np.roll(shares_of(lead, chunk), start % step, axis=1) for start, chunk in chunks[1:]
+        ]
+        best = better(best, combine(codec_of[lead], parts))
+    return best
+
+
 def better(a: GridTrace | None, b: GridTrace) -> GridTrace:
     """The stronger trace, agreeing ones first."""
     if a is None:
@@ -148,15 +175,13 @@ def grid_trace(path: str | Path) -> GridTrace | None:
         return None
     rate, bits, chunks = read
     kmin = int(FROM_HZ / (rate / 2) * _n0)
-    best: GridTrace | None = None
-    for codec, window in WINDOWS.items():
-        limits = _limits(bits, window)
-        for channel in range(chunks[0][1].shape[1]):
-            # Block starts are the same along the whole track only modulo HOP,
-            # so each chunk is aligned on its own position in the file.
-            parts = [
-                np.roll(_zero_shares(chunk[:, channel], window, limits, kmin), start % HOP, axis=1)
-                for start, chunk in chunks
-            ]
-            best = better(best, combine(codec, parts))
-    return best
+    limits = {codec: _limits(bits, window) for codec, window in WINDOWS.items()}
+    candidates = {(codec, ch): codec for codec in WINDOWS for ch in range(chunks[0][1].shape[1])}
+
+    def shares_of(candidate, samples):
+        codec, channel = candidate
+        return _zero_shares(samples[:, channel], WINDOWS[codec], limits[codec], kmin)
+
+    # Block starts are the same along the whole track only modulo HOP, so each
+    # chunk is rolled to its own position in the file.
+    return confirm(candidates, shares_of, chunks, HOP)
