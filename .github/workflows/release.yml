@@ -84,6 +84,22 @@ jobs:
       - name: Publish
         uses: pypa/gh-action-pypi-publish@release/v1
 
+  docs:
+    # The push that started this release built the docs before the release commit: build them
+    # again so that the changelog page shows the new version.
+    name: Rebuild the documentation
+    needs: [release, pypi]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Run the docs workflow on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh workflow run docs.yml --ref main --repo "$REPO"
+
   sync-develop:
     # semantic-release pushes its chore(release) commit (version + CHANGELOG)
     # straight to main: merge main back so develop stays level with it.

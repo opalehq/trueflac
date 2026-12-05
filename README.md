@@ -15,7 +15,8 @@
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 [Why](#-why-trueflac) • [Install](#-install) • [Command line](#-command-line) • [Python](#-python) •
-[How it works](#-how-it-works) • [Results](#-results) • [References](#-references)
+[How it works](#-how-it-works) • [Results](#-results) • [References](#-references) •
+[Documentation](https://opalehq.github.io/trueflac/)
 
 </div>
 
@@ -182,6 +183,11 @@ with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an 
 - **Lossy at the source**: a phone recording or a master made from MP3 is reported suspect, and
   rightly so, even when the shop sells it as lossless.
 - A bench of 22 clips is small. Report a wrong verdict: it is how the bench grows.
+
+## 📖 Documentation
+
+The full guide, how the detection works in detail, every result, the sources and the Python API
+reference are on **[opalehq.github.io/trueflac](https://opalehq.github.io/trueflac/)**.
 
 ## 🧪 Bench
 

@@ -1,0 +1,51 @@
+---
+title: trueflac
+description: Documentation of trueflac, which tells whether a FLAC file was made from a lossy file.
+template: splash
+hero:
+  title: The sound itself says where it comes from.
+  tagline: trueflac tells whether a FLAC, WAV or AIFF file was made from an MP3, an AAC, an Opus or a Vorbis file. A command and a Python library, with numpy and soundfile only.
+  # Relative links: Kiln adds the /trueflac base to the page links, not to these.
+  actions:
+    - text: Get started
+      link: guide/what-is-trueflac/
+      variant: primary
+    - text: How it works
+      link: explain/how-it-works/
+      variant: secondary
+---
+
+import { LinkCard } from '@astrojs/starlight/components';
+
+## What it does
+
+<div class="tf-rows">
+	<LinkCard title="Two independent clues" description="The highs cut like an encoder does, or the block grid of the encoder still in the sound. The grid catches what the cut cannot see: MP3 V0 and 320 kbit/s, AAC 256, Vorbis." href="/explain/how-it-works/" />
+	<LinkCard title="No false accusation" description="It answers suspect, never fake, and keeps quiet when in doubt. On its bench, no genuine file is flagged." href="/explain/results/" />
+	<LinkCard title="Made for applications" description="Verdicts are data that an app words in its own language. Analyses can be cancelled and run on several threads." href="/guide/python/" />
+	<LinkCard title="Built on published research" description="The inverse decoder of Herre and Schug, the detectors of Derrien and his co-authors, and the codec specifications." href="/explain/references/" />
+</div>
+
+## Where to start
+
+<div class="tf-rows">
+	<LinkCard title="What is trueflac?" description="What it answers, and what it does not." href="/guide/what-is-trueflac/" />
+	<LinkCard title="Installation" description="pip, uv, and what it needs." href="/guide/installation/" />
+	<LinkCard title="Command line" description="Check a file or a folder, read the output." href="/guide/command-line/" />
+	<LinkCard title="Contributing" description="The development setup and the bench." href="/contribute/development/" />
+</div>
+
+## At a glance
+
+<div class="tf-sheet">
+
+|              |                                                              |
+| ------------ | ------------------------------------------------------------ |
+| Language     | Python 3.11 or later                                         |
+| Dependencies | numpy and soundfile                                          |
+| Formats      | FLAC, WAV, AIFF; 16 or 24 bits; 44.1 to 96 kHz               |
+| Detects      | MP3, AAC, Opus, Vorbis sources                               |
+| Family       | Opale, with [S.O.K](https://github.com/opalehq/S.O.K) and [Fret](https://github.com/opalehq/fret) |
+| License      | MIT                                                          |
+
+</div>

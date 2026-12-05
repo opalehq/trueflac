@@ -6,3 +6,7 @@ dist/
 # Bench audio: rebuilt by the scripts, never committed
 bench/data/
 bench/results/
+
+# Documentation site (built by Kiln) and the Python reference it reads
+/site/
+/api.json
