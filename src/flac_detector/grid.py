@@ -63,8 +63,11 @@ def mdct(frames: np.ndarray, window: np.ndarray) -> np.ndarray:
 @dataclass(frozen=True)
 class GridTrace:
     contrast: float  # robust z-score of the best block start
-    codec: str  # window that gave it: "AAC" or "Vorbis"
+    codec: str  # "AAC", "Vorbis" or "MP3"
     start: int
+    # Every chunk, measured alone, points at the same start. A codec's grid
+    # stays put along the track; chance peaks land anywhere.
+    agree: bool = True
 
 
 def _zero_shares(signal: np.ndarray, window: np.ndarray, limits: np.ndarray, kmin: int) -> np.ndarray:
@@ -91,13 +94,14 @@ def _limits(bits: int, window: np.ndarray) -> np.ndarray:
     return np.array(levels) * norm
 
 
-def grid_trace(path: str | Path) -> GridTrace | None:
+def read_chunks(path: str | Path, length: int) -> tuple[int, int, list[tuple[int, np.ndarray]]] | None:
+    """(sample rate, bit depth, [(start, samples)]) at each of PLACES, or None
+    when the format has no fixed bit depth or the track is too short."""
     with sf.SoundFile(str(path)) as f:
         rate, total = f.samplerate, f.frames
         bits = {"PCM_16": 16, "PCM_24": 24}.get(f.subtype)
         if bits is None:
             return None
-        length = HOP * (FRAMES + 2)
         chunks = []
         for place in PLACES:
             start = int(total * place)
@@ -105,8 +109,44 @@ def grid_trace(path: str | Path) -> GridTrace | None:
                 continue
             f.seek(start)
             chunks.append((start, f.read(length, dtype="float64", always_2d=True)))
-    if not chunks:
+    return (rate, bits, chunks) if chunks else None
+
+
+def best_contrast(shares: np.ndarray) -> tuple[float, int, int]:
+    """Robust z-score of the best start over all limits: (contrast, limit, start)."""
+    median = np.median(shares, axis=1, keepdims=True)
+    mad = np.maximum(np.median(np.abs(shares - median), axis=1) * 1.4826, MIN_MAD)
+    contrasts = (shares.max(axis=1) - median[:, 0]) / mad
+    t = int(contrasts.argmax())
+    return float(contrasts[t]), t, int(shares[t].argmax())
+
+
+# Chunks must agree on the start modulo this step. MP3 granules and AAC frames
+# never change size; Vorbis switches to short blocks (256) and its long-block
+# grid then moves by multiples of 128.
+AGREE_STEP = {"AAC": HOP, "MP3": 576, "Vorbis": 128}
+
+
+def combine(codec: str, parts: list[np.ndarray]) -> GridTrace:
+    """Trace from the per-chunk shares (each already rolled to file positions)."""
+    contrast, limit, start = best_contrast(sum(parts))
+    step = AGREE_STEP[codec]
+    agree = all((int(part[limit].argmax()) - start) % step == 0 for part in parts)
+    return GridTrace(contrast, codec, start, agree)
+
+
+def better(a: GridTrace | None, b: GridTrace) -> GridTrace:
+    """The stronger trace, agreeing ones first."""
+    if a is None:
+        return b
+    return max(a, b, key=lambda t: (t.agree, t.contrast))
+
+
+def grid_trace(path: str | Path) -> GridTrace | None:
+    read = read_chunks(path, HOP * (FRAMES + 2))
+    if read is None:
         return None
+    rate, bits, chunks = read
     kmin = int(FROM_HZ / (rate / 2) * _n0)
     best: GridTrace | None = None
     for codec, window in WINDOWS.items():
@@ -114,14 +154,9 @@ def grid_trace(path: str | Path) -> GridTrace | None:
         for channel in range(chunks[0][1].shape[1]):
             # Block starts are the same along the whole track only modulo HOP,
             # so each chunk is aligned on its own position in the file.
-            shares = np.zeros((len(limits), HOP))
-            for start, chunk in chunks:
-                part = _zero_shares(chunk[:, channel], window, limits, kmin)
-                shares += np.roll(part, start % HOP, axis=1)
-            median = np.median(shares, axis=1, keepdims=True)
-            mad = np.maximum(np.median(np.abs(shares - median), axis=1) * 1.4826, MIN_MAD)
-            contrasts = (shares.max(axis=1) - median[:, 0]) / mad
-            t = int(contrasts.argmax())
-            if best is None or contrasts[t] > best.contrast:
-                best = GridTrace(float(contrasts[t]), codec, int(shares[t].argmax()))
+            parts = [
+                np.roll(_zero_shares(chunk[:, channel], window, limits, kmin), start % HOP, axis=1)
+                for start, chunk in chunks
+            ]
+            best = better(best, combine(codec, parts))
     return best
