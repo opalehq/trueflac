@@ -15,7 +15,8 @@
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
 [Why](#-why-trueflac) • [Install](#-install) • [Command line](#-command-line) • [Python](#-python) •
-[How it works](#-how-it-works) • [Results](#-results) • [References](#-references)
+[How it works](#-how-it-works) • [Results](#-results) • [References](#-references) •
+[Documentation](https://opalehq.github.io/trueflac/)
 
 </div>
 
@@ -45,7 +46,7 @@ its own as a command and a Python library.
 - **Light.** numpy and soundfile, nothing else. About 1.5 s for a genuine track on an Apple
   Silicon Mac, half that on four threads.
 - **Made for applications.** Verdicts are data that an app words in its own language,
-  analyses can be cancelled, and it is safe to run on several threads.
+  analyses can be canceled, and it is safe to run on several threads.
 
 ## 📥 Install
 
@@ -137,7 +138,7 @@ rounding noise of its bit depth, while a recording, even a 78 rpm disc or a quie
 little noise of its own. A sharp fall to that floor below 20.3 kHz is suspect.
 
 **2. Codec grid**, when the highs tell nothing. An encoder cuts the sound into blocks, moves each
-block to frequencies with a fixed transform and sets to zero what it finds inaudible. Analysed
+block to frequencies with a fixed transform and sets to zero what it finds inaudible. Analyzed
 with the same transform, at the same block start, the decoded file shows those zeros again.
 A recording has no preferred start: every start looks the same. This idea comes from the
 "inverse decoder" of Herre and Schug and from the detectors of Derrien and his co-authors (see
@@ -182,6 +183,11 @@ with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an 
 - **Lossy at the source**: a phone recording or a master made from MP3 is reported suspect, and
   rightly so, even when the shop sells it as lossless.
 - A bench of 22 clips is small. Report a wrong verdict: it is how the bench grows.
+
+## 📖 Documentation
+
+The full guide, how the detection works in detail, every result, the sources and the Python API
+reference are on **[opalehq.github.io/trueflac](https://opalehq.github.io/trueflac/)**.
 
 ## 🧪 Bench
 

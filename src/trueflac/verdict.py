@@ -37,7 +37,7 @@ class Clue(StrEnum):
 class Cancelled(Exception):
     """Raised by `analyze()` when its `cancel` check returns True.
 
-    Its message is the path of the file being analysed.
+    Its message is the path of the file being analyzed.
     """
 
 

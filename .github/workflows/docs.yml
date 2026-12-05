@@ -1,0 +1,23 @@
+# Documentation site: built with Kiln from docs.yml and docs/, published on GitHub Pages from main.
+# main only moves at a release (or for a documentation fix): the published docs match the released
+# version. release.yml runs this workflow again once a version is published, so that the changelog
+# page shows it. The Python reference is written by griffe from the docstrings of src/trueflac.
+# Repository settings › Pages › Source must be "GitHub Actions".
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  docs:
+    uses: Laidwin/kiln/.github/workflows/pages.yml@v1
+    with:
+      python-package: trueflac
+      python-path: src

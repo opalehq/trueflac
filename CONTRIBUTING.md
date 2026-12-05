@@ -38,6 +38,16 @@ uv run bench/score.py
 It rebuilds genuine clips from public recordings and the same clips encoded and decoded back
 (see [bench/README.md](bench/README.md)). Put both scores in the pull request.
 
+## The documentation
+
+The site [opalehq.github.io/trueflac](https://opalehq.github.io/trueflac/) is built from `docs/` with
+[Kiln](https://github.com/Laidwin/kiln). To preview it (Docker needed):
+
+```sh
+uvx --from 'griffe>=1.14,<2' griffe dump trueflac --search src --docstyle google --full --output api.json
+docker run --rm -it -p 4321:4321 -v "$PWD":/project ghcr.io/laidwin/kiln:v1 serve
+```
+
 ## Project rules
 
 - **No false accusation.** A genuine file flagged as suspect is a bug, and it weighs more than a
@@ -49,7 +59,8 @@ It rebuilds genuine clips from public recordings and the same clips encoded and 
 - **Two dependencies.** numpy and soundfile, nothing else at run time; ask before adding one.
 - **Everything in English**: code, comments, docs, tests.
 - **Tests**: every check has a test on synthetic audio (`tests/`); no audio file in the repository.
-- **Documentation**: a visible change updates the README and the docs in the same pull request.
+- **Documentation**: a visible change updates the README and the pages of `docs/` in the same pull
+  request; the public API keeps Google-style docstrings, which make its reference.
 
 ## Pull requests
 
