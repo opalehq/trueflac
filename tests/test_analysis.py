@@ -73,3 +73,15 @@ def test_cli_json_line(tmp_path, capsys):
     assert main(["check", "--json", str(path)]) == 1
     row = json.loads(capsys.readouterr().out)
     assert row["status"] == "suspect" and row["clue"] == "cut"
+
+
+def test_cli_version(capsys):
+    import pytest
+
+    from trueflac import __version__
+    from trueflac.cli import main
+
+    with pytest.raises(SystemExit) as stop:
+        main(["--version"])
+    assert stop.value.code == 0
+    assert capsys.readouterr().out.strip() == f"trueflac {__version__}"
