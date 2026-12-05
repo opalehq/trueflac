@@ -1,0 +1,178 @@
+"""Spectral analysis of a lossless file.
+
+v0: look for a sharp low-pass ("cliff") in the average spectrum, measured on a
+few seconds taken at several points of the track. Lossy encoders cut the
+highs (LAME 128k ~17 kHz, 192k ~19 kHz, 320k ~20 kHz); a CD master usually
+goes on close to 22 kHz, or fades out slowly.
+
+The answer is "suspect", never "fake": old recordings and filtered masters
+can show a cutoff too.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+NFFT = 8192
+SEGMENTS = 8
+SEGMENT_SECONDS = 4.0
+SILENT_RMS = 1e-4
+
+# A cliff: the level falls by at least CLIFF_DB within CLIFF_WIDTH_HZ and
+# stays down up to Nyquist.
+CLIFF_DB = 30.0
+CLIFF_WIDTH_HZ = 600.0
+FLOOR_FLATNESS_DB = 12.0
+# Below this share of Nyquist, a cliff is suspect (20.5 kHz at 44.1 kHz).
+SUSPECT_RATIO = 0.93
+SEARCH_FROM_HZ = 8000.0
+# Dead band: within DEAD_MARGIN_DB of the rounding noise floor, with content at
+# least DEAD_CONTENT_DB above it just below.
+DEAD_MARGIN_DB = 3.0
+DEAD_CONTENT_DB = 8.0
+
+
+@dataclass(frozen=True)
+class Verdict:
+    path: str
+    status: str  # "ok", "suspect" or "unreadable"
+    cutoff_hz: float | None
+    drop_db: float | None
+    sample_rate: int | None
+    reason: str
+
+
+BITS = {"PCM_S8": 8, "PCM_U8": 8, "PCM_16": 16, "PCM_24": 24}
+
+
+def average_spectrum(path: str | Path) -> tuple[np.ndarray, np.ndarray, int, float | None]:
+    """Return (frequencies, level in dB, sample rate, quantization floor in dB).
+
+    The level is the power per frame averaged over channels and over the
+    non-silent frames of a few segments spread over the track. The floor is
+    the level of plain rounding noise at the file's bit depth (None when the
+    format has no fixed depth).
+    """
+    window = np.hanning(NFFT)
+    with sf.SoundFile(str(path)) as f:
+        rate = f.samplerate
+        total = f.frames
+        bits = BITS.get(f.subtype)
+        seg = int(SEGMENT_SECONDS * rate)
+        if total <= seg:
+            starts = [0]
+        else:
+            lo, hi = int(total * 0.05), max(int(total * 0.95) - seg, int(total * 0.05))
+            starts = np.linspace(lo, hi, SEGMENTS).astype(int).tolist()
+        acc = np.zeros(NFFT // 2 + 1)
+        count = 0
+        for start in starts:
+            f.seek(start)
+            chunk = f.read(seg, dtype="float64", always_2d=True)
+            if len(chunk) < NFFT:
+                continue
+            frames = np.lib.stride_tricks.sliding_window_view(chunk, NFFT, axis=0)[:: NFFT // 2]
+            # frames: (n, channels, NFFT)
+            rms = np.sqrt((frames**2).mean(axis=(1, 2)))
+            frames = frames[rms > SILENT_RMS]
+            if not len(frames):
+                continue
+            power = np.abs(np.fft.rfft(frames * window, axis=2)) ** 2
+            acc += power.mean(axis=1).sum(axis=0)
+            count += len(frames)
+    freqs = np.fft.rfftfreq(NFFT, 1.0 / rate)
+    floor = None
+    if bits:
+        step = 2.0 ** -(bits - 1)
+        floor = float(10 * np.log10(step**2 / 12 * (window**2).sum()))
+    if not count:
+        return freqs, np.full_like(freqs, -200.0), rate, floor
+    return freqs, 10 * np.log10(acc / count + 1e-30), rate, floor
+
+
+def _smooth(values: np.ndarray, bins: int) -> np.ndarray:
+    kernel = np.ones(bins) / bins
+    return np.convolve(values, kernel, mode="same")
+
+
+def find_cliff(freqs: np.ndarray, level: np.ndarray, rate: int) -> tuple[float, float] | None:
+    """Return (cutoff Hz, drop dB) of the sharpest low-pass, or None."""
+    nyquist = rate / 2
+    hz_per_bin = freqs[1]
+    smooth = _smooth(level, max(3, int(100 / hz_per_bin)))
+    half = int(CLIFF_WIDTH_HZ / 2 / hz_per_bin)
+    edge = int(300 / hz_per_bin)
+    top = len(freqs) - edge  # ignore the last bins (filter edge, smoothing)
+    best: tuple[float, float] | None = None
+    for i in range(int(SEARCH_FROM_HZ / hz_per_bin), top - half):
+        below = np.median(smooth[max(0, i - 3 * half) : i - half])
+        above_band = smooth[i + half : top]
+        if len(above_band) < 3:
+            break
+        above = np.median(above_band)
+        drop = below - above
+        if drop < CLIFF_DB:
+            continue
+        # The floor must stay down up to Nyquist (no music coming back).
+        if np.percentile(above_band, 95) - above > FLOOR_FLATNESS_DB:
+            continue
+        if best is None or drop > best[1] + 1.0:
+            # Cutoff: last frequency still above halfway down the drop.
+            limit = above + drop / 2
+            j = i - half
+            while j < top and smooth[j] > limit:
+                j += 1
+            best = (float(freqs[j]), float(drop))
+    if best and best[0] >= nyquist - 400:
+        return None
+    return best
+
+
+def find_dead_band(
+    freqs: np.ndarray, level: np.ndarray, floor: float | None
+) -> tuple[float, float] | None:
+    """Return (start Hz, content above floor dB) of a band of pure rounding noise
+    reaching up to Nyquist, right above real content, or None.
+
+    Lossy encoders throw away the highs (all of them above their low-pass, or
+    the quiet ones in VBR); decoded, that band holds nothing but the rounding
+    noise of the bit depth. A recording, even dull, keeps some noise of its own
+    above that floor.
+    """
+    if floor is None:
+        return None
+    hz_per_bin = freqs[1]
+    smooth = _smooth(level, max(3, int(100 / hz_per_bin)))
+    top = len(freqs) - int(300 / hz_per_bin)
+    above = smooth[:top] > floor + DEAD_MARGIN_DB
+    live = np.nonzero(above)[0]
+    if not len(live):
+        return None
+    start = live[-1] + 1
+    if start >= top or freqs[start] < SEARCH_FROM_HZ:
+        return None
+    lo = max(0, start - int(1200 / hz_per_bin))
+    content = float(np.median(smooth[lo : start - int(200 / hz_per_bin)]) - floor)
+    if content < DEAD_CONTENT_DB:
+        return None
+    return float(freqs[start]), content
+
+
+def analyze(path: str | Path) -> Verdict:
+    try:
+        freqs, level, rate, floor = average_spectrum(path)
+    except (RuntimeError, sf.LibsndfileError) as exc:
+        return Verdict(str(path), "unreadable", None, None, None, str(exc))
+    found = [c for c in (find_cliff(freqs, level, rate), find_dead_band(freqs, level, floor)) if c]
+    cliff = min(found) if found else None
+    if cliff is None:
+        return Verdict(str(path), "ok", None, None, rate, "No cutoff in the highs")
+    cutoff, drop = cliff
+    khz = f"{cutoff / 1000:.1f} kHz"
+    if cutoff < SUSPECT_RATIO * min(rate / 2, 22050):
+        return Verdict(str(path), "suspect", cutoff, drop, rate, f"Highs cut at {khz}, like a lossy file")
+    return Verdict(str(path), "ok", cutoff, drop, rate, f"Highs end at {khz}, as on a CD")
