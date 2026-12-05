@@ -33,7 +33,6 @@ fonts:
   body: docs/assets/fonts/Geist-Variable.woff2
   mono: docs/assets/fonts/GeistMono-Variable.woff2
 css: docs/assets/trueflac.css
-editLink: https://github.com/opalehq/trueflac/edit/develop/
 
 nav:
   - { label: Guide, link: /guide/what-is-trueflac/ }
