@@ -36,6 +36,7 @@ FLOOR_FLATNESS_DB = 12.0
 # has mastering cliffs at 20.4-21 kHz: give those the benefit of the doubt.
 SUSPECT_RATIO = 0.92
 SEARCH_FROM_HZ = 8000.0
+CD_NYQUIST = 22050.0
 # Dead band: within DEAD_MARGIN_DB of the rounding noise floor, with content at
 # least DEAD_CONTENT_DB above it just below.
 DEAD_MARGIN_DB = 3.0
@@ -103,13 +104,16 @@ def _smooth(values: np.ndarray, bins: int) -> np.ndarray:
 
 
 def find_cliff(freqs: np.ndarray, level: np.ndarray, rate: int) -> tuple[float, float] | None:
-    """Return (cutoff Hz, drop dB) of the sharpest low-pass, or None."""
-    nyquist = rate / 2
+    """Return (cutoff Hz, drop dB) of the sharpest low-pass, or None.
+
+    Only the CD band counts (up to 22.05 kHz): above it, a file resampled to
+    96 kHz carries resampler images that are no music and no proof."""
+    nyquist = min(rate / 2, CD_NYQUIST)
     hz_per_bin = freqs[1]
     smooth = _smooth(level, max(3, int(100 / hz_per_bin)))
     half = int(CLIFF_WIDTH_HZ / 2 / hz_per_bin)
-    edge = int(300 / hz_per_bin)
-    top = len(freqs) - edge  # ignore the last bins (filter edge, smoothing)
+    # ignore the last 300 Hz (filter edge, smoothing)
+    top = min(len(freqs), int((nyquist - 300) / hz_per_bin))
     best: tuple[float, float] | None = None
     for i in range(int(SEARCH_FROM_HZ / hz_per_bin), top - half):
         below = np.median(smooth[max(0, i - 3 * half) : i - half])
@@ -120,7 +124,7 @@ def find_cliff(freqs: np.ndarray, level: np.ndarray, rate: int) -> tuple[float, 
         drop = below - above
         if drop < CLIFF_DB:
             continue
-        # The floor must stay down up to Nyquist (no music coming back).
+        # The floor must stay down up to the top (no music coming back).
         if np.percentile(above_band, 95) - above > FLOOR_FLATNESS_DB:
             continue
         if best is None or drop > best[1] + 1.0:
@@ -204,7 +208,7 @@ def analyze(path: str | Path, cancel: Callable[[], bool] | None = None) -> Verdi
         freqs, level, rate, floor = average_spectrum(path)
         found = [c for c in (find_cliff(freqs, level, rate), find_dead_band(freqs, level, floor)) if c]
         cutoff = min(found)[0] if found else None
-        if cutoff is not None and cutoff < SUSPECT_RATIO * min(rate / 2, 22050):
+        if cutoff is not None and cutoff < SUSPECT_RATIO * min(rate / 2, CD_NYQUIST):
             return Verdict(status=Status.SUSPECT, clue=Clue.CUT, cutoff_hz=cutoff, **about)
         # The grids cost more: only when the highs told nothing. MP3 first
         # (commonest fake), the AAC/Vorbis grid only when MP3 found nothing.
