@@ -3,8 +3,8 @@
 # trueflac
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
-  <img src="docs/assets/logo-light.svg" alt="trueflac logo" height="72">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/opalehq/trueflac/main/docs/assets/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/opalehq/trueflac/main/docs/assets/logo-light.svg" alt="trueflac logo" height="72">
 </picture>
 
 **Tells whether a FLAC file was made from an MP3, an AAC, an Opus or a Vorbis file.**
@@ -14,8 +14,8 @@
 ![Python](https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-[Why](#-why-trueflac) • [Install](#-install) • [Command line](#-command-line) • [Python](#-python) •
-[How it works](#-how-it-works) • [Results](#-results) • [References](#-references) •
+[Why](https://github.com/opalehq/trueflac#-why-trueflac) • [Install](https://github.com/opalehq/trueflac#-install) • [Command line](https://github.com/opalehq/trueflac#-command-line) • [Python](https://github.com/opalehq/trueflac#-python) •
+[How it works](https://github.com/opalehq/trueflac#-how-it-works) • [Results](https://github.com/opalehq/trueflac#-results) • [References](https://github.com/opalehq/trueflac#-references) •
 [Documentation](https://opalehq.github.io/trueflac/)
 
 </div>
@@ -142,7 +142,7 @@ block to frequencies with a fixed transform and sets to zero what it finds inaud
 with the same transform, at the same block start, the decoded file shows those zeros again.
 A recording has no preferred start: every start looks the same. This idea comes from the
 "inverse decoder" of Herre and Schug and from the detectors of Derrien and his co-authors (see
-[References](#-references)).
+[References](https://github.com/opalehq/trueflac#-references)).
 
 trueflac tries every start:
 
@@ -191,7 +191,7 @@ reference are on **[opalehq.github.io/trueflac](https://opalehq.github.io/truefl
 
 ## 🧪 Bench
 
-[`bench/`](bench/README.md) rebuilds every clip above from recordings freely available on the
+[`bench/`](https://github.com/opalehq/trueflac/blob/main/bench/README.md) rebuilds every clip above from recordings freely available on the
 Internet Archive and scores trueflac on them. No audio is committed.
 
 ## 🧑‍💻 For developers
@@ -204,7 +204,7 @@ uv run mypy src
 ```
 
 [uv](https://docs.astral.sh/uv/) installs Python 3.13 and the development tools from `uv.lock`.
-Rules, the bench and commit conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Rules, the bench and commit conventions are in [CONTRIBUTING.md](https://github.com/opalehq/trueflac/blob/main/CONTRIBUTING.md).
 
 ## 🛠️ Roadmap
 
@@ -251,9 +251,9 @@ Tools:
 
 ## 🤝 Contribution
 
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). A wrong verdict is
-the most useful report. Security problems go through [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome: see [CONTRIBUTING.md](https://github.com/opalehq/trueflac/blob/main/CONTRIBUTING.md). A wrong verdict is
+the most useful report. Security problems go through [SECURITY.md](https://github.com/opalehq/trueflac/blob/main/SECURITY.md).
 
 ## 📄 License
 
-MIT, see [LICENSE](LICENSE). trueflac is part of [Opale](https://github.com/opalehq).
+MIT, see [LICENSE](https://github.com/opalehq/trueflac/blob/main/LICENSE). trueflac is part of [Opale](https://github.com/opalehq).
