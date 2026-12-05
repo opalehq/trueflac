@@ -1,7 +1,7 @@
 import numpy as np
 import soundfile as sf
 
-from flac_detector.grid import HOP, N, WINDOWS, grid_trace, mdct
+from trueflac.grid import HOP, N, WINDOWS, grid_trace, mdct
 
 RATE = 44100
 

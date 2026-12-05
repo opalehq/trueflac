@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from flac_detector import analyze, describe
+from trueflac import analyze, describe
 
 DATA = Path(__file__).parent / "data"
 AUDIO = {".flac", ".wav", ".aiff"}

@@ -1,11 +1,11 @@
-# flac-detector (working name)
+# trueflac
 
 Tells whether a FLAC file was made from a lossy source (MP3, AAC, Opus, Vorbis).
 The answer is **suspect**, never "fake": old recordings and filtered masters can
 look the same.
 
 ```
-flac-detector check ~/Music/Album/
+trueflac check ~/Music/Album/
 ```
 
 ## How it works

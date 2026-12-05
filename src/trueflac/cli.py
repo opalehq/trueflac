@@ -1,4 +1,4 @@
-"""Command line: flac-detector check <file or folder>..."""
+"""Command line: trueflac check <file or folder>..."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _files(paths: list[str]) -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="flac-detector")
+    parser = argparse.ArgumentParser(prog="trueflac")
     sub = parser.add_subparsers(dest="command", required=True)
     check = sub.add_parser("check", help="analyze files or folders")
     check.add_argument("paths", nargs="+")
