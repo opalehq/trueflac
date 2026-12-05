@@ -1,0 +1,34 @@
+name: Bug
+description: A wrong verdict, a crash or an error
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: And what you expected instead. For a wrong verdict, say how you know where the file comes from.
+    validations: { required: true }
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Output of `trueflac check --json <file>` for the file concerned.
+      render: text
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `trueflac --version`.
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Operating system and Python version (`python --version`).
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How the file was made
+      description: The source (CD rip, store download, conversion...) and the tools used, if you know them. Please do not attach copyrighted music.
