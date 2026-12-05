@@ -1,0 +1,15 @@
+name: Idea
+description: Suggest a new check, a new format or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: The need
+      description: What problem would it solve?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: The proposal
+      description: For a new detection, link to the paper, the specification or the encoder it relies on.
