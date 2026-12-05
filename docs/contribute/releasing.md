@@ -14,7 +14,21 @@ The commits since the last release:
 | --- | --- |
 | a `fix:` or `perf:` | patch: 0.1.0 → 0.1.1 |
 | a `feat:` | minor: 0.1.0 → 0.2.0 |
-| a `!` after the type, or a `BREAKING CHANGE:` footer | major |
+| a `BREAKING CHANGE:` footer | major, or minor while the version is 0.x |
+
+A breaking change needs the `BREAKING CHANGE:` footer: the commit analyzer reads it, not the `!`
+after the type. Write both, as commitlint expects the `!` too.
+
+## The 0.x versions
+
+trueflac starts at 0.1.0: the API may still change before 1.0. Two settings make it so:
+
+- the tag `v0.0.0` on the first commit, so that the first release counts from zero (semantic-release
+  starts at 1.0.0 otherwise);
+- a release rule in `.releaserc.json` that makes a breaking change a **minor** release.
+
+Going to 1.0 is a decision: remove that rule, and the next breaking change, or a commit with a
+`BREAKING CHANGE:` footer saying so, releases 1.0.0.
 
 `docs:`, `test:`, `ci:`, `build:`, `chore:` and `refactor:` commits make no release on their own.
 
