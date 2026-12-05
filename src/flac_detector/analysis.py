@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from .grid import grid_trace
+from .grid import GridTrace, grid_trace
+from .mp3grid import mp3_trace
 
 NFFT = 8192
 SEGMENTS = 8
@@ -187,6 +188,10 @@ def find_dead_band(
     )
 
 
+def _grid_suspect(trace: GridTrace | None) -> bool:
+    return trace is not None and trace.agree and trace.contrast >= GRID_CONTRAST
+
+
 def analyze(path: str | Path) -> Verdict:
     try:
         freqs, level, rate, floor = average_spectrum(path)
@@ -197,16 +202,21 @@ def analyze(path: str | Path) -> Verdict:
             return Verdict(
                 str(path), "suspect", cutoff, drop, rate, f"Highs cut at {cutoff / 1000:.1f} kHz, like a lossy file"
             )
-        # The grid costs more: only when the highs told nothing.
-        trace = grid_trace(path)
+        # The grids cost more: only when the highs told nothing. MP3 first
+        # (commonest fake), the AAC/Vorbis grid only when MP3 found nothing.
+        trace = mp3_trace(path)
+        if not _grid_suspect(trace):
+            other = grid_trace(path)
+            if other and (trace is None or (other.agree, other.contrast) > (trace.agree, trace.contrast)):
+                trace = other
     except (RuntimeError, sf.LibsndfileError) as exc:
         return Verdict(str(path), "unreadable", None, None, None, str(exc))
     contrast = trace.contrast if trace else None
     common = dict(path=str(path), cutoff_hz=cutoff, drop_db=drop, sample_rate=rate, grid_contrast=contrast)
-    if trace and trace.contrast >= GRID_CONTRAST:
+    if _grid_suspect(trace):
         return Verdict(
             status="suspect",
-            reason=f"Block traces of a lossy encoder ({trace.codec}-like)",
+            reason=f"Block traces of a lossy encoder ({trace.codec}-like)",  # codec: MP3, AAC or Vorbis
             codec=trace.codec,
             **common,
         )
