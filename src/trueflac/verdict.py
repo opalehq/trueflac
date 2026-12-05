@@ -7,43 +7,90 @@ from enum import StrEnum
 
 
 class Status(StrEnum):
+    """The answer for one file.
+
+    Attributes:
+        OK: No sign of a lossy source.
+        SUSPECT: A clue points at a lossy source. Never read it as "fake": an old
+            recording or a filtered master can look the same.
+        UNREADABLE: The file could not be decoded; `Verdict.error` says why.
+    """
+
     OK = "ok"
-    SUSPECT = "suspect"  # never "fake": old recordings can look the same
+    SUSPECT = "suspect"
     UNREADABLE = "unreadable"
 
 
 class Clue(StrEnum):
-    """Why a file is suspect."""
+    """Why a file is suspect.
 
-    CUT = "cut"  # the highs stop like after a lossy encoder (see cutoff_hz)
-    GRID = "grid"  # the block grid of a lossy encoder is still there (see codec)
+    Attributes:
+        CUT: The highs stop like after a lossy encoder; `Verdict.cutoff_hz` says where.
+        GRID: The block grid of a lossy encoder is still in the sound; `Verdict.codec`
+            names the encoder.
+    """
+
+    CUT = "cut"
+    GRID = "grid"
 
 
 class Cancelled(Exception):
-    """Raised by analyze() when its cancel check returns True."""
+    """Raised by `analyze()` when its `cancel` check returns True.
+
+    Its message is the path of the file being analysed.
+    """
 
 
 @dataclass(frozen=True)
 class Verdict:
+    """What `analyze()` found in one file: data, not sentences, so that an
+    application can word it in its own language.
+
+    Attributes:
+        path: The file, as given to `analyze()`.
+        status: The answer.
+        clue: Why the file is suspect, or None.
+        codec: "MP3", "AAC" or "Vorbis", for a `Clue.GRID`; else None.
+        cutoff_hz: Where the highs end, in hertz, when they end sharply (also on a
+            genuine file, as on a CD); else None.
+        grid_contrast: Strength of the best block grid found (suspect from 10;
+            genuine tracks stay under 6), when the grids were measured; else None.
+        sample_rate: Samples per second of the file.
+        bit_depth: 16 or 24 for PCM files, None for float or unknown formats.
+        channels: Number of channels.
+        seconds: Duration of the file.
+        error: Why the file could not be read, for `Status.UNREADABLE`.
+    """
+
     path: str
     status: Status
     clue: Clue | None = None
-    codec: str | None = None  # "MP3", "AAC" or "Vorbis", for a GRID clue
-    cutoff_hz: float | None = None  # where the highs end, when they end sharply
-    grid_contrast: float | None = None  # strength of the best grid (suspect from 10)
+    codec: str | None = None
+    cutoff_hz: float | None = None
+    grid_contrast: float | None = None
     sample_rate: int | None = None
     bit_depth: int | None = None
     channels: int | None = None
     seconds: float | None = None
-    error: str | None = None  # for UNREADABLE
+    error: str | None = None
 
     @property
     def suspect(self) -> bool:
+        """True when `status` is `Status.SUSPECT`."""
         return self.status is Status.SUSPECT
 
 
 def describe(verdict: Verdict) -> str:
-    """One English line, for the command line. Applications build their own."""
+    """Word a verdict as the one English line the command line prints.
+
+    Applications build their own sentence from the verdict's fields instead.
+
+    Args:
+        verdict: A verdict returned by `analyze()`.
+
+    Returns:
+        A line such as "Highs cut at 16.6 kHz, like a lossy file".
+    """
     if verdict.status is Status.UNREADABLE:
         return f"Unreadable: {verdict.error}"
     if verdict.clue is Clue.CUT and verdict.cutoff_hz is not None:

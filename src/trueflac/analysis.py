@@ -184,10 +184,24 @@ def _grid_suspect(trace: GridTrace | None) -> bool:
 
 
 def analyze(path: str | Path, cancel: Callable[[], bool] | None = None) -> Verdict:
-    """Analyze one file. Never prints. A file soundfile cannot read gives an
-    UNREADABLE verdict; `cancel` is checked between stages (a stage lasts well
-    under a second) and raises Cancelled when it returns True. Safe to call
-    from several threads at once."""
+    """Tell whether one file was made from a lossy source.
+
+    Looks first for highs cut like by an encoder, then, when the highs tell
+    nothing, for the block grid of an MP3, AAC or Vorbis encoder. Never prints,
+    never writes, and is safe to call from several threads at once.
+
+    Args:
+        path: A FLAC, WAV or AIFF file (any format libsndfile reads).
+        cancel: Checked between stages, each well under a second; when it returns
+            True, the analysis stops. `threading.Event().is_set` fits.
+
+    Returns:
+        The verdict. A file that cannot be read gives `Status.UNREADABLE`, not an
+        exception.
+
+    Raises:
+        Cancelled: When `cancel` returned True.
+    """
 
     def check() -> None:
         if cancel is not None and cancel():
