@@ -33,6 +33,7 @@ ZERO_LEVELS = (18, 17, 16, 15, 14, 13)
 BATCH = 96
 
 # Polyphase synthesis window D, times 32768.
+# fmt: off
 _D = np.array([
     0, -1, -1, -1, -1, -1, -1, -2, -2, -2, -2, -3, -3, -4, -4, -5,
     0, -6, -7, -7, -8, -9, -10, -11, -13, -14, -16, -17, -19, -21, -24, -26,
@@ -67,6 +68,7 @@ _D = np.array([
     -29, -26, -24, -21, -19, -17, -16, -14, -13, -11, -10, -9, -8, -7, -7, -6,
     -5, -5, -4, -4, -3, -3, -2, -2, -2, -2, -1, -1, -1, -1, -1, -1,
 ]) / 32768.0
+# fmt: on
 
 # Alias-reduction coefficients (ISO/IEC 11172-3, table 3-B.9).
 _CI = np.array([-0.6, -0.535, -0.33, -0.185, -0.095, -0.041, -0.0142, -0.0037])
@@ -126,4 +128,8 @@ def mp3_trace(path: str | Path) -> GridTrace | None:
     basis = np.ascontiguousarray(full[kmin:].T)  # (length, lines)
     limits = np.array([2.0**-e for e in ZERO_LEVELS])
     candidates = {ch: "MP3" for ch in range(chunks[0][1].shape[1])}
-    return confirm(candidates, lambda ch, samples: _zero_shares(samples[:, ch], basis, limits), chunks, GRANULE)
+
+    def shares_of(channel: int, samples: np.ndarray) -> np.ndarray:
+        return _zero_shares(samples[:, channel], basis, limits)
+
+    return confirm(candidates, shares_of, chunks, GRANULE)

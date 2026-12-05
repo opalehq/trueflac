@@ -64,10 +64,7 @@ def run(cmd: list[str]) -> None:
 def flac_urls(identifier: str, limit: int) -> list[tuple[str, str, float]]:
     with urllib.request.urlopen(f"https://archive.org/metadata/{identifier}") as r:
         meta = json.load(r)
-    files = [
-        f for f in meta["files"]
-        if f["name"].lower().endswith(".flac") and f.get("source") == "original"
-    ]
+    files = [f for f in meta["files"] if f["name"].lower().endswith(".flac") and f.get("source") == "original"]
     files.sort(key=lambda f: f["name"])
     out = []
     for f in files[:limit]:
@@ -90,9 +87,28 @@ def build_genuine() -> None:
                 continue
             start = max(0.0, length / 2 - 30) if length > 70 else 0.0
             print("clip", out.name, flush=True)
-            run(["ffmpeg", "-y", "-ss", str(start), "-t", "60", "-i", url,
-                 "-vn", "-ac", "2", "-ar", "44100", "-sample_fmt", "s16", "-map_metadata", "-1",
-                 str(out)])
+            run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-ss",
+                    str(start),
+                    "-t",
+                    "60",
+                    "-i",
+                    url,
+                    "-vn",
+                    "-ac",
+                    "2",
+                    "-ar",
+                    "44100",
+                    "-sample_fmt",
+                    "s16",
+                    "-map_metadata",
+                    "-1",
+                    str(out),
+                ]
+            )
 
 
 # Genuine clips as a CD master leaves them: a small gain change, then dither.

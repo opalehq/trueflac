@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 
-class Status(str, Enum):
+class Status(StrEnum):
     OK = "ok"
     SUSPECT = "suspect"  # never "fake": old recordings can look the same
     UNREADABLE = "unreadable"
 
 
-class Clue(str, Enum):
+class Clue(StrEnum):
     """Why a file is suspect."""
 
     CUT = "cut"  # the highs stop like after a lossy encoder (see cutoff_hz)
@@ -46,7 +46,7 @@ def describe(verdict: Verdict) -> str:
     """One English line, for the command line. Applications build their own."""
     if verdict.status is Status.UNREADABLE:
         return f"Unreadable: {verdict.error}"
-    if verdict.clue is Clue.CUT:
+    if verdict.clue is Clue.CUT and verdict.cutoff_hz is not None:
         return f"Highs cut at {verdict.cutoff_hz / 1000:.1f} kHz, like a lossy file"
     if verdict.clue is Clue.GRID:
         return f"Block grid of a lossy encoder ({verdict.codec})"
