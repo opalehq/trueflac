@@ -115,6 +115,15 @@ piano) leave little to measure.
 `bench/` rebuilds the clips above from public archive.org recordings and scores
 trueflac on them. No audio is committed. See [bench/README.md](bench/README.md).
 
+## Development
+
+```console
+uv sync                 # Python 3.13 and the dev tools, from uv.lock
+uv run pytest
+uv run ruff check src tests bench scripts
+uv run mypy src
+```
+
 ## Credits
 
 The MP3 synthesis window (ISO/IEC 11172-3) was read back from
