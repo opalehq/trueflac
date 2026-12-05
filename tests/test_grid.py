@@ -51,7 +51,7 @@ def test_plain_noise_has_no_grid(tmp_path):
 
 def test_codec_grid_is_found(tmp_path):
     noise = np.random.default_rng(1).standard_normal(RATE * 8)
-    made = _codec_like(noise, WINDOWS["AAC"], start=300)
+    made = _codec_like(noise, WINDOWS["AAC sine"], start=300)
     trace = grid_trace(_write(tmp_path, "aac.flac", made))
     assert trace.contrast >= 10
     assert trace.codec == "AAC"
