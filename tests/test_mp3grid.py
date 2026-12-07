@@ -1,6 +1,7 @@
 import numpy as np
 import soundfile as sf
 
+from trueflac import mp3grid as m
 from trueflac.mp3grid import GRANULE, mp3_trace, shapes
 
 RATE = 44100
@@ -45,3 +46,34 @@ def test_mp3_grid_is_found(tmp_path):
     assert trace.contrast >= 10
     assert trace.agree
     assert trace.start == 200
+
+
+def test_fft_size_is_a_fast_size_at_or_above():
+    for length in (7, 8, 9, 1000, 4097, 9120):
+        size = m._fft_size(length)
+        assert size >= length
+        rest = size
+        for factor in (2, 3):
+            while rest % factor == 0:
+                rest //= factor
+        assert rest == 1
+    assert m._fft_size(9120) == 9216
+
+
+def test_fft_shares_match_a_projection_at_every_start():
+    # The FFT correlation gives what projecting each start on the shapes gives.
+    kmin = m.GRANULE - 12  # a few shapes: the direct projection stays quick
+    length = m.shapes().shape[1]
+    signal = np.random.default_rng(3).standard_normal(m.GRANULE * (m.GRANULES + 1) + length) * 0.01
+    limits = np.array([2.0**-e for e in m.ZERO_LEVELS]) * 40
+    size = m._fft_size(len(signal))
+    shares = m._zero_shares(signal, m._spectra(kmin, size), size, limits)
+
+    basis = m.shapes()[kmin:].astype(np.float64).T  # (length, lines)
+    frames = np.lib.stride_tricks.sliding_window_view(signal, length)
+    index = np.arange(m.GRANULE)[:, None] + m.GRANULE * np.arange(m.GRANULES)[None, :]
+    values = np.abs(frames[index] @ basis)  # (starts, granules, lines)
+    direct = np.stack([(values < limit).mean(axis=(1, 2)) for limit in limits])
+    assert shares.shape == (len(limits), m.GRANULE)
+    assert 0.05 < shares.mean() < 0.95  # the limits split the values
+    np.testing.assert_allclose(shares, direct, atol=1e-12)
