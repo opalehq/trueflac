@@ -64,7 +64,9 @@ his co-authors (see [References](/explain/references/)). trueflac applies it thi
   trueflac rebuilds the 576 line shapes from the standard (the polyphase window, the MDCT with its
   sine window, the butterflies and the frequency inversion of odd bands) and projects the track on
   them. The shapes were checked against the [minimp3](https://github.com/lieff/minimp3) decoder:
-  they match to 2 × 10⁻⁷.
+  they match to 2 × 10⁻⁷. Projecting on a shape at every start is a correlation, so trueflac
+  computes it with one FFT per shape, for all 576 starts at once: about 40 times fewer operations
+  than one projection per start, with the same verdicts on the whole bench.
 - **AAC and Vorbis** use a 2048-point MDCT, moved by 1024 samples. trueflac computes it at every
   start through a quarter-length FFT, with the three windows their encoders use: the sine window
   (which fits Apple's AAC encoder best on the bench), the Kaiser-Bessel derived window with alpha 4 (ffmpeg's AAC encoder), and
