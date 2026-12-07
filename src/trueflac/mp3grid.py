@@ -30,7 +30,7 @@ GRANULES = 12  # granules per measure (~0.16 s at 44.1 kHz)
 FROM_HZ = 3000.0
 # "Zero" limits for a line, as 2^-e of full scale (unit-norm shapes).
 ZERO_LEVELS = (18, 17, 16, 15, 14, 13)
-BATCH = 96
+BATCH = 96  # line shapes per FFT batch
 
 # Polyphase synthesis window D, times 32768.
 # fmt: off
@@ -105,17 +105,40 @@ def shapes() -> np.ndarray:
     return out.astype(np.float32)
 
 
-def _zero_shares(signal: np.ndarray, basis: np.ndarray, limits: np.ndarray) -> np.ndarray:
-    """Share of line values below each limit, for each granule start: (limits, 576)."""
-    length = basis.shape[0]
-    frames = np.lib.stride_tricks.sliding_window_view(signal.astype(np.float32), length)
-    index = np.arange(GRANULE)[:, None] + GRANULE * np.arange(GRANULES)[None, :]
-    shares = np.empty((len(limits), GRANULE))
-    for lo in range(0, GRANULE, BATCH):
-        size = np.abs(frames[index[lo : lo + BATCH]] @ basis)  # (batch, GRANULES, lines)
+def _fft_size(length: int) -> int:
+    """The smallest 2^a * 3^b at or above `length`: a fast FFT size."""
+    best = 1 << (length - 1).bit_length()
+    three = 1
+    while three < best:
+        size = three * (1 << max(0, (length - 1) // three).bit_length())
+        best = min(best, size)
+        three *= 3
+    return best
+
+
+@lru_cache(maxsize=4)
+def _spectra(kmin: int, size: int) -> np.ndarray:
+    """Conjugate spectra of the line shapes from line kmin, for correlations
+    over `size` samples: (lines, size // 2 + 1) complex."""
+    return np.conj(np.fft.rfft(shapes()[kmin:].astype(np.float64), n=size, axis=1))
+
+
+def _zero_shares(signal: np.ndarray, spectra: np.ndarray, size: int, limits: np.ndarray) -> np.ndarray:
+    """Share of line values below each limit, for each granule start: (limits, 576).
+
+    The value of line l at sample p is the correlation of the sound with its
+    shape at p. One FFT correlation per line gives it at every p at once:
+    each start s reads its GRANULES granules at s, s + 576... That is about
+    40 times fewer operations than projecting each start on the shapes."""
+    sound = np.fft.rfft(signal.astype(np.float64), n=size)
+    starts = GRANULE * GRANULES
+    below = np.zeros((len(limits), GRANULE))
+    for lo in range(0, spectra.shape[0], BATCH):
+        values = np.fft.irfft(spectra[lo : lo + BATCH] * sound, n=size)[:, :starts]
+        magnitudes = np.abs(values).reshape(-1, GRANULES, GRANULE)  # (lines, granules, start)
         for t, limit in enumerate(limits):
-            shares[t, lo : lo + BATCH] = (size < limit).mean(axis=(1, 2))
-    return shares
+            below[t] += (magnitudes < limit).sum(axis=(0, 1))
+    return below / (spectra.shape[0] * GRANULES)
 
 
 def mp3_trace(path: str | Path) -> GridTrace | None:
@@ -125,11 +148,12 @@ def mp3_trace(path: str | Path) -> GridTrace | None:
         return None
     rate, _bits, chunks = read
     kmin = int(FROM_HZ / (rate / 2) * GRANULE)
-    basis = np.ascontiguousarray(full[kmin:].T)  # (length, lines)
+    size = _fft_size(chunks[0][1].shape[0])
+    spectra = _spectra(kmin, size)
     limits = np.array([2.0**-e for e in ZERO_LEVELS])
     candidates = {ch: "MP3" for ch in range(chunks[0][1].shape[1])}
 
     def shares_of(channel: int, samples: np.ndarray) -> np.ndarray:
-        return _zero_shares(samples[:, channel], basis, limits)
+        return _zero_shares(samples[:, channel], spectra, size, limits)
 
     return confirm(candidates, shares_of, chunks, GRANULE)
