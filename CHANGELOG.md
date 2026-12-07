@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2](https://github.com/opalehq/trueflac/compare/v0.1.1...v0.1.2) (2026-12-07)
+
+### Performance Improvements
+
+* **detector:** compute the MP3 grid with one FFT per line shape ([4e93325](https://github.com/opalehq/trueflac/commit/4e9332547904cafbdca98b1390b0695829b5f9fb))
+
 ## [0.1.1](https://github.com/opalehq/trueflac/compare/v0.1.0...v0.1.1) (2026-12-05)
 
 ### Bug Fixes
