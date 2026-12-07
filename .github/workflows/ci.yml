@@ -9,6 +9,18 @@ on:
     branches:
       - main
       - develop
+  # By hand only, when GitHub has no macOS runner free: the macOS tests run on
+  # the maintainer's Mac (a self-hosted runner, labelled trueflac-mac, started
+  # only for that run). Never for pull requests: a fork must not run code there.
+  workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: Where the macOS tests run
+        type: choice
+        options:
+          - github
+          - trueflac-mac
+        default: github
 
 jobs:
   quality-checks:
@@ -42,8 +54,9 @@ jobs:
   tests:
     # The lean spread: the oldest Python on Linux, the newest on macOS and
     # Windows (soundfile ships its own libsndfile on all three).
+    # Same name on every runner: the release waits for these checks by name.
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ fromJSON(matrix.os == 'macos-latest' && inputs.macos_runner == 'trueflac-mac' && '["self-hosted", "trueflac-mac"]' || format('"{0}"', matrix.os)) }}
     strategy:
       fail-fast: false
       matrix:
