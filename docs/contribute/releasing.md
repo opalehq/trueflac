@@ -48,6 +48,25 @@ Going to 1.0 is a decision: remove that rule, and the next breaking change, or a
 The documentation workflow then publishes this site from `main`, so the docs always match the
 released version.
 
+## When GitHub has no macOS runner
+
+GitHub sometimes has no macOS machine free: the macOS tests wait, then are cancelled after about
+15 minutes, and the release stops at **Wait for CI** without publishing anything.
+
+The maintainer's Mac can then run them as a [self-hosted
+runner](https://docs.github.com/en/actions/hosting-your-own-runners), labelled `trueflac-mac`
+and started only for that run:
+
+1. Start the runner on the Mac (`./run.sh` in its folder).
+2. Run the CI by hand on `main`, with the macOS tests on that Mac:
+   `gh workflow run ci.yml --ref main -f macos_runner=trueflac-mac`. The checks keep their
+   names, so they replace the cancelled ones on the same commit.
+3. Once they pass, rerun the release: `gh run rerun <release run id>`. Then stop the runner.
+
+The runner is only used by this manual run, never by pull requests: a fork must not run code on
+that Mac. The repository also asks for approval before running the workflows of any outside
+contributor.
+
 ## After a release
 
 Edit the GitHub release: a short summary on top, in plain words, then the generated notes.
