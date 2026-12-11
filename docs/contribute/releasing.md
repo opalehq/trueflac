@@ -44,6 +44,10 @@ Going to 1.0 is a decision: remove that rule, and the next breaking change, or a
    by [trusted publishing](https://docs.pypi.org/trusted-publishers/): PyPI trusts this workflow
    in the `pypi` environment, and no token is stored.
 4. **Sync develop**: `main` is merged back into `develop`.
+5. **Opale website**: the journal of [opalehq.dev](https://opalehq.dev) lists the releases of the
+   family as GitHub gives them when it is built. Once the version is on PyPI, the workflow calls its
+   Vercel deploy hook, kept in the `OPALE_SITE_DEPLOY_HOOK` organisation secret; without it, or if
+   the call fails, the release goes on and the journal shows the version at its next build.
 
 The documentation workflow then publishes this site from `main`, so the docs always match the
 released version.
