@@ -72,6 +72,14 @@ Every pull request is checked against `.commitlintrc.json`.
 `develop` holds the work in progress, `main` the released versions. One branch per topic, from
 `develop`, merged back into `develop` through a pull request.
 
+A pull request is merged with a merge commit (squash and rebase are off) when its checks pass and
+a member other than its author has reviewed it; while the maintainer is the only member, the
+maintainer reviews and merges alone. See the
+[governance of Opale](https://github.com/opalehq/.github/blob/main/GOVERNANCE.md).
+
+Dependabot opens a pull request each month to update the GitHub Actions of the workflows
+(`.github/dependabot.yml`). Its commits are not checked by commitlint.
+
 ## Previewing these docs
 
 The site is built with [Kiln](https://github.com/Laidwin/kiln), with Docker. The Python reference is

@@ -1,6 +1,7 @@
 name: Idea
 description: Suggest a new check, a new format or an improvement
-labels: [enhancement]
+type: Feature
+labels: [needs triage]
 body:
   - type: textarea
     id: need

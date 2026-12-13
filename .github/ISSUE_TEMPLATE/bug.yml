@@ -1,6 +1,7 @@
 name: Bug
 description: A wrong verdict, a crash or an error
-labels: [bug]
+type: Bug
+labels: [needs triage]
 body:
   - type: textarea
     id: what
