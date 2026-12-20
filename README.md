@@ -74,12 +74,12 @@ from it. Only the MP3 128 lost its highs; the three others keep them and are see
 grid.
 
 ```console
-trueflac check <file or folder>... [--json]
+trueflac check <file or folder>... [--json] [--jobs N]
 trueflac --version
 ```
 
-Folders are searched for `.flac`, `.wav`, `.aiff` and `.aif` files. `--json` prints one JSON object
-per file:
+Folders are searched for `.flac`, `.wav`, `.aiff` and `.aif` files. `--jobs N` analyzes N files at
+once (the output keeps the files' order). `--json` prints one JSON object per file:
 
 ```console
 $ trueflac check --json "Album/02 - Echoplex (from MP3 128).flac"

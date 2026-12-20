@@ -4,7 +4,7 @@ description: Check files and folders with the trueflac command, and read its out
 ---
 
 ```text
-trueflac check <file or folder>... [--json]
+trueflac check <file or folder>... [--json] [--jobs N]
 trueflac --version
 ```
 
@@ -60,5 +60,8 @@ trueflac check "$album" > /dev/null || echo "$album: suspect files"
 ## Speed
 
 About 1.5 s for a genuine track on an Apple Silicon Mac, less for a suspect one: a file cut in the
-highs needs no grid search. The command checks one file at a time; the
-[library](/guide/python/#several-files-at-once) can use several threads.
+highs needs no grid search.
+
+By default the command checks one file at a time; `--jobs N` analyzes N files at once: on 282
+genuine tracks, `--jobs 4` took 0.65 s per track on average on an Apple Silicon Mac. The output is
+the same, in the same order, whatever N.
