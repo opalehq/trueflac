@@ -30,7 +30,7 @@ A `Verdict` holds data, not sentences, so an application can word it in its own 
 | `codec` | `"MP3"`, `"AAC"` or `"Vorbis"`, for a grid. |
 | `cutoff_hz` | Where the highs end, when they end sharply, also on a genuine file. |
 | `grid_contrast` | Strength of the best block grid, when the grids were measured (suspect from 10). |
-| `sample_rate`, `bit_depth`, `channels`, `seconds` | The file. `bit_depth` is `None` for float formats. |
+| `sample_rate`, `bit_depth`, `channels`, `seconds` | The file. `bit_depth` is `None` for float and 32-bit formats. |
 | `error` | Why the file could not be read. |
 | `source_sample_rate`, `source_bit_depth` | The resolution the content really has (below). |
 

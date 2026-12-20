@@ -44,6 +44,7 @@ the [bench](/contribute/bench/) as well.
 | `src/trueflac/analysis.py` | `analyze()`: the cut highs, then the grids. |
 | `src/trueflac/grid.py` | The AAC and Vorbis grid: the MDCT at every start, the contrast, the agreement of two places. |
 | `src/trueflac/mp3grid.py` | The MP3 grid: the 576 line shapes rebuilt from the standard. |
+| `src/trueflac/resolution.py` | The real resolution: unused low bits, the 16-bit grid, the wall above 22.05 kHz, images. |
 | `src/trueflac/verdict.py` | `Verdict`, `Status`, `Clue`, `Cancelled`, `describe()`. |
 | `src/trueflac/cli.py` | The `trueflac` command. |
 | `bench/` | Builds the bench and scores the detector. |

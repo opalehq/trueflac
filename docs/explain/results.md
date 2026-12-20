@@ -95,6 +95,9 @@ Computing the real resolution adds about 5 ms per CD file and 40 ms per 96 kHz f
 - **A 48 kHz file made from a CD** is answered 48000: genuine 48 kHz recorders already stop near
   21.8 kHz. The same for a 192 kHz file made from 96 kHz (not measured), and for a dull source
   (a 78 rpm transfer) with nothing under 22.05 kHz to prove a wall.
+- **Clipping** can raise the AAC/Vorbis grid contrast of a genuine file: a loud CD clip resampled
+  to 96 kHz, clipped, reached 18 for a threshold of 10, and stayed ok only because its two places
+  disagreed. Followed in [#23](https://github.com/opalehq/trueflac/issues/23).
 - **Lossy at the source**: a phone recording, or a master made from an MP3, is reported suspect,
   and rightly so, even when a shop sells it as lossless.
 - **A small bench.** 22 clips cannot cover every style and every encoder. A

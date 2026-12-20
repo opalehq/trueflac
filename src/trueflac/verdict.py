@@ -57,7 +57,7 @@ class Verdict:
             genuine music stays at 7.3 or below, a synthetic test tone reached 9.8),
             when the grids were measured; else None.
         sample_rate: Samples per second of the file.
-        bit_depth: 16 or 24 for PCM files, None for float or unknown formats.
+        bit_depth: 8, 16 or 24 for PCM files, None for float, 32-bit or unknown formats.
         channels: Number of channels.
         seconds: Duration of the file.
         error: Why the file could not be read, for `Status.UNREADABLE`.

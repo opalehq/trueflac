@@ -37,8 +37,9 @@ Vorbis. [How it works](/explain/how-it-works/) explains both.
 
 - It never writes, moves, renames or deletes a file, never changes a tag, and never goes on the
   network.
-- It does not tell a CD file blown up to 24 bits or 96 kHz ("fake high resolution") yet: see the
-  [roadmap](/project/roadmap/).
+- It does not call a CD file blown up to 24 bits or 96 kHz suspect: nothing in it comes from a
+  lossy file. It tells the [real resolution](/guide/python/#the-real-resolution) instead, in two
+  fields of its own.
 - It does not repair anything: a lossy source cannot be turned back into a lossless one.
 
 ## Who uses it

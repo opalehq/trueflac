@@ -194,6 +194,9 @@ with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an 
 - **Very quiet highs** (solo piano) leave little to measure.
 - **Lossy at the source**: a phone recording or a master made from MP3 is reported suspect, and
   rightly so, even when the shop sells it as lossless.
+- **Clipping** can raise the AAC/Vorbis grid contrast of a genuine file (a resampled clip reached
+  18, for a threshold of 10; it stayed ok as its two places disagreed). Followed in
+  [#23](https://github.com/opalehq/trueflac/issues/23).
 - A bench of 22 clips is small. Report a wrong verdict: it is how the bench grows.
 
 ## 📖 Documentation
@@ -222,7 +225,10 @@ Rules, the bench and commit conventions are in [CONTRIBUTING.md](https://github.
 
 - More genuine music in the bench, from more styles and eras.
 - Opus through its own grid, before resampling.
+- Noise-shaped AAC, the case where trueflac misses the most fakes today.
+- A cut in one element of the mix (a sample, a synth) rather than in the whole file.
 - Fake high resolution, harder cases: a 48 kHz file made from a CD, a 192 kHz file made from 96 kHz.
+- A quicker first pass over a whole library.
 
 ## 📚 References
 
