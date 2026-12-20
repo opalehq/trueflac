@@ -1,7 +1,7 @@
 import numpy as np
 import soundfile as sf
 
-from trueflac.grid import HOP, WINDOWS, N, grid_trace, mdct
+from trueflac.grid import FRAMES, HOP, WINDOWS, N, _limits, _zero_shares, grid_trace, mdct
 
 RATE = 44100
 
@@ -41,6 +41,26 @@ def test_fast_mdct_matches_formula():
     for window in WINDOWS.values():
         expected = x @ _basis(window.astype(np.float64))
         assert np.abs(mdct(x.astype(np.float32), window) - expected).max() < 1e-3
+
+
+def _shares_by_mdct(signal, window, limits, kmin):
+    """The plain way: the MDCT of every block, then the share under each limit."""
+    blocks = np.lib.stride_tricks.sliding_window_view(signal.astype(np.float32), N)
+    index = np.arange(HOP)[:, None] + HOP * np.arange(FRAMES)[None, :]
+    size = np.abs(mdct(blocks[index], window)[..., kmin:])
+    return np.array([(size < limit).mean(axis=(1, 2)) for limit in limits])
+
+
+def test_zero_shares_equal_the_plain_mdct():
+    # Quiet 16-bit noise, so that every limit catches part of the coefficients.
+    rng = np.random.default_rng(3)
+    signal = np.round(rng.standard_normal(HOP * (FRAMES + 2)) * 4) / 2**15
+    for kmin in (64, 139):  # 3 kHz at 96 and 44.1 kHz
+        windows = [(w, _limits(16, w)) for w in WINDOWS.values()]
+        for (window, limits), shares in zip(windows, _zero_shares(signal, windows, kmin), strict=True):
+            expected = _shares_by_mdct(signal, window, limits, kmin)
+            assert 0 < expected.min() and expected.max() < 1
+            assert np.array_equal(shares, expected)
 
 
 def test_plain_noise_has_no_grid(tmp_path):

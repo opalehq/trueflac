@@ -59,19 +59,19 @@ trueflac check "$album" > /dev/null || echo "$album: suspect files"
 
 ## Speed
 
-About 1.5 s for a genuine track on an Apple Silicon Mac, less for a suspect one: a file cut in the
+About 1.3 s for a genuine track on an Apple Silicon Mac, less for a suspect one: a file cut in the
 highs needs no grid search.
 
 By default the command checks one file at a time; `--jobs N` analyzes N files at once: on 282
-genuine tracks, `--jobs 4` took 0.65 s per track on average on an Apple Silicon Mac. The output is
+genuine tracks, `--jobs 4` took 0.46 s per track on average on an Apple Silicon Mac. The output is
 the same, in the same order, whatever N.
 
 Which N to choose:
 
 | Machine | `--jobs` | Seconds per track |
 | --- | --- | --- |
-| Apple Silicon Mac | 4 | 0.7 to 0.8 |
-| Raspberry Pi 4 (4 GB) | 2 | about 14 |
+| Apple Silicon Mac | 4 | 0.5 to 0.6 |
+| Raspberry Pi 4 (4 GB) | 2 | 10 to 11 |
 
 On a Raspberry Pi 4, more than 2 brought nothing in these measures. Memory is no concern: 4 jobs
-used less than 650 MB, on 96 kHz / 24-bit files too.
+used less than 550 MB, on 96 kHz / 24-bit files too.

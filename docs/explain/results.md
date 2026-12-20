@@ -37,7 +37,7 @@ Files flagged out of 22:
 | AAC 256 kbit/s, Apple encoder | **18** | 0 |
 | Opus 192 kbit/s | **17** | 12 |
 | Vorbis q6 | **22** | 21 |
-| Time per file, on average | **0.86 s** | about 2.7 s |
+| Time per file, on average | **0.76 s** | about 2.7 s |
 
 Decoders do not all write the same samples, so the bench decodes some fakes in other ways too
 (trueflac only):

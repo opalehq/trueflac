@@ -43,8 +43,8 @@ its own as a command and a Python library.
 - **Names the codec** when it finds its grid: MP3, AAC or Vorbis.
 - **FLAC, WAV and AIFF**, 16 or 24 bits, 44.1 to 96 kHz, mono or stereo.
 - **Read only.** It never writes, moves or deletes a file, and never goes on the network.
-- **Light.** numpy and soundfile, nothing else. About 1.5 s for a genuine track on an Apple
-  Silicon Mac, half that on four threads.
+- **Light.** numpy and soundfile, nothing else. About 1.3 s for a genuine track on an Apple
+  Silicon Mac, about 0.5 s on four threads.
 - **Made for applications.** Verdicts are data that an app words in its own language,
   analyses can be canceled, and it is safe to run on several threads.
 
@@ -169,11 +169,11 @@ the same files for reference:
 | AAC 256 (ffmpeg / Apple) | **19 / 18** | 12 / 0 |
 | Opus 192 | **17** | 12 |
 | Vorbis q6 | **22** | 21 |
-| Time per file | **0.9 s** | 2.7 s |
+| Time per file | **0.8 s** | 2.7 s |
 
 Also measured, with no genuine file flagged: decodes with dither or to 24 bits, genuine clips
 with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an Apple Silicon Mac
-(average over the bench; a genuine track takes the longest, about 1.5 s, since every test runs).
+(average over the bench; a genuine track takes the longest, about 1.3 s, since every test runs).
 
 **Known limits**
 
