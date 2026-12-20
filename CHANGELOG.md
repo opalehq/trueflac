@@ -1,5 +1,16 @@
 # Changelog
 
+# [0.2.0](https://github.com/opalehq/trueflac/compare/v0.1.2...v0.2.0) (2026-12-20)
+
+### Features
+
+* **cli:** analyze several files at once with --jobs ([1139935](https://github.com/opalehq/trueflac/commit/11399359daa288f17910e9e36dbc52e22d4162c1))
+* **detector:** tell the resolution the content really has ([d6c5776](https://github.com/opalehq/trueflac/commit/d6c5776882a85804cd87d9c12a3fbd49b55e0ee1))
+
+### Performance Improvements
+
+* **detector:** compute the block grid search without copies ([be4ad6a](https://github.com/opalehq/trueflac/commit/be4ad6a47168493716c6bf9a8bbf251751eb8575))
+
 ## [0.1.2](https://github.com/opalehq/trueflac/compare/v0.1.1...v0.1.2) (2026-12-07)
 
 ### Performance Improvements
