@@ -153,7 +153,7 @@ def mp3_trace(path: str | Path) -> GridTrace | None:
     limits = np.array([2.0**-e for e in ZERO_LEVELS])
     candidates = {ch: "MP3" for ch in range(chunks[0][1].shape[1])}
 
-    def shares_of(channel: int, samples: np.ndarray) -> np.ndarray:
-        return _zero_shares(samples[:, channel], spectra, size, limits)
+    def measure(chosen: list[int], samples: np.ndarray) -> dict[int, np.ndarray]:
+        return {ch: _zero_shares(samples[:, ch], spectra, size, limits) for ch in chosen}
 
-    return confirm(candidates, shares_of, chunks, GRANULE)
+    return confirm(candidates, measure, chunks, GRANULE)

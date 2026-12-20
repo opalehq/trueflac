@@ -41,10 +41,12 @@ its own as a command and a Python library.
   still in the sound. The second one catches what the first cannot see: MP3 V0 and 320 kbit/s,
   AAC 256, Vorbis.
 - **Names the codec** when it finds its grid: MP3, AAC or Vorbis.
+- **Tells the real resolution.** A CD blown up to 24 bits or 96 kHz is answered 44.1 kHz /
+  16 bits, without ever being called lossy.
 - **FLAC, WAV and AIFF**, 16 or 24 bits, 44.1 to 96 kHz, mono or stereo.
 - **Read only.** It never writes, moves or deletes a file, and never goes on the network.
-- **Light.** numpy and soundfile, nothing else. About 1.5 s for a genuine track on an Apple
-  Silicon Mac, half that on four threads.
+- **Light.** numpy and soundfile, nothing else. About 1.3 s for a genuine track on an Apple
+  Silicon Mac, about 0.5 s on four threads.
 - **Made for applications.** Verdicts are data that an app words in its own language,
   analyses can be canceled, and it is safe to run on several threads.
 
@@ -74,16 +76,16 @@ from it. Only the MP3 128 lost its highs; the three others keep them and are see
 grid.
 
 ```console
-trueflac check <file or folder>... [--json]
+trueflac check <file or folder>... [--json] [--jobs N]
 trueflac --version
 ```
 
-Folders are searched for `.flac`, `.wav`, `.aiff` and `.aif` files. `--json` prints one JSON object
-per file:
+Folders are searched for `.flac`, `.wav`, `.aiff` and `.aif` files. `--jobs N` analyzes N files at
+once (the output keeps the files' order). `--json` prints one JSON object per file:
 
 ```console
 $ trueflac check --json "Album/02 - Echoplex (from MP3 128).flac"
-{"path": "Album/02 - Echoplex (from MP3 128).flac", "status": "suspect", "clue": "cut", "codec": null, "cutoff_hz": 16618.24951171875, "grid_contrast": null, "sample_rate": 44100, "bit_depth": 16, "channels": 2, "seconds": 60.0, "error": null}
+{"path": "Album/02 - Echoplex (from MP3 128).flac", "status": "suspect", "clue": "cut", "codec": null, "cutoff_hz": 16618.24951171875, "grid_contrast": null, "sample_rate": 44100, "bit_depth": 16, "channels": 2, "seconds": 60.0, "error": null, "source_sample_rate": 44100, "source_bit_depth": 16}
 ```
 
 The exit code is 1 when a file is suspect, 0 otherwise.
@@ -112,6 +114,7 @@ A `Verdict` holds data, not sentences, so an application can word it in its own 
 | `grid_contrast` | strength of the best block grid (suspect from 10) |
 | `sample_rate`, `bit_depth`, `channels`, `seconds` | the file |
 | `error` | why the file could not be read |
+| `source_sample_rate`, `source_bit_depth` | the resolution the content really has: lower than the file's only when proven |
 
 `describe(verdict)` gives the English line the command line prints.
 
@@ -151,8 +154,14 @@ trueflac tries every start:
 - **AAC and Vorbis**: a 2048-point MDCT with the windows their encoders use (sine and
   Kaiser-Bessel derived for AAC, the Vorbis power window).
 
-A grid counts only when it stands far above all other starts (a contrast of 10, where genuine
-tracks stay under 6) and when two separate parts of the track agree on where it starts.
+A grid counts only when it stands far above all other starts (a contrast of 10; genuine music has
+stayed at 7.3 or below, a synthetic test tone reached 9.8) and when two separate parts of the track
+agree on where it starts.
+
+**3. Real resolution**, which never changes the status. A CD padded to 24 bits leaves its low bits
+unused, or, after a gain change, its samples on a 16-bit grid. A CD blown up to 88.2 kHz or more
+stops at a wall right above 22.05 kHz. trueflac lowers `source_bit_depth` or `source_sample_rate`
+only when it finds such a proof.
 
 ## 📊 Results
 
@@ -168,11 +177,14 @@ the same files for reference:
 | AAC 256 (ffmpeg / Apple) | **19 / 18** | 12 / 0 |
 | Opus 192 | **17** | 12 |
 | Vorbis q6 | **22** | 21 |
-| Time per file | **0.9 s** | 2.7 s |
+| Time per file | **0.8 s** | 2.7 s |
+
+On high-resolution files, no genuine 24-bit recording was given a lower resolution (52 of 52, Live
+Music Archive), and every CD resampled to 96 or 192 kHz was found to come from 44.1 kHz (32 of 32).
 
 Also measured, with no genuine file flagged: decodes with dither or to 24 bits, genuine clips
 with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an Apple Silicon Mac
-(average over the bench; a genuine track takes the longest, about 1.5 s, since every test runs).
+(average over the bench; a genuine track takes the longest, about 1.3 s, since every test runs).
 
 **Known limits**
 
@@ -182,6 +194,9 @@ with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an 
 - **Very quiet highs** (solo piano) leave little to measure.
 - **Lossy at the source**: a phone recording or a master made from MP3 is reported suspect, and
   rightly so, even when the shop sells it as lossless.
+- **Clipping** can raise the AAC/Vorbis grid contrast of a genuine file (a resampled clip reached
+  18, for a threshold of 10; it stayed ok as its two places disagreed). Followed in
+  [#23](https://github.com/opalehq/trueflac/issues/23).
 - A bench of 22 clips is small. Report a wrong verdict: it is how the bench grows.
 
 ## 📖 Documentation
@@ -210,7 +225,10 @@ Rules, the bench and commit conventions are in [CONTRIBUTING.md](https://github.
 
 - More genuine music in the bench, from more styles and eras.
 - Opus through its own grid, before resampling.
-- Fake high resolution: a CD file blown up to 96 kHz or 24 bits.
+- Noise-shaped AAC, the case where trueflac misses the most fakes today.
+- A cut in one element of the mix (a sample, a synth) rather than in the whole file.
+- Fake high resolution, harder cases: a 48 kHz file made from a CD, a 192 kHz file made from 96 kHz.
+- A quicker first pass over a whole library.
 
 ## 📚 References
 

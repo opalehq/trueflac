@@ -11,6 +11,9 @@ behind, in this order:
 
 The first clue found makes the file suspect; the search stops there.
 
+On the same reads, it also tells the [real resolution](#3-real-resolution) of the content, a CD
+blown up to 24 bits or 96 kHz for instance. That never changes the status.
+
 ## 1. Cut highs
 
 An encoder spends its bits where the ear hears them. Above a low-pass frequency that depends on
@@ -51,8 +54,8 @@ his co-authors (see [References](/explain/references/)). trueflac applies it thi
   floor of the file, then 2⁻¹⁹, 2⁻¹⁷ and 2⁻¹⁵ for AAC and Vorbis, 2⁻¹⁸ to 2⁻¹³ for MP3: a 24-bit
   or dithered decode does not land exactly on the floor).
 - **The contrast** is how far the best start stands above all the others, in robust deviations
-  (median and median absolute deviation). Genuine tracks have stayed at 6 or below; a grid is
-  **suspect from 10**.
+  (median and median absolute deviation). Genuine music has stayed at 7.3 or below, a
+  synthetic test tone (an electronic gong) reached 9.8; a grid is **suspect from 10**.
 - **Two places must agree.** The measure is taken at 35 % and 65 % of the track, separately. A grid
   counts only when both places find the same start (to 128 samples for Vorbis, whose short blocks
   shift its grid). A chance peak lands anywhere; a codec grid stays put.
@@ -74,9 +77,45 @@ his co-authors (see [References](/explain/references/)). trueflac applies it thi
 
 MP3 is tried first; AAC and Vorbis only when MP3 is not suspect.
 
+## 3. Real resolution
+
+Apart from the lossy checks, trueflac tells the resolution the content really has
+(`source_sample_rate` and `source_bit_depth`). It never changes the status: a CD blown up to 96 kHz
+holds nothing lossy. Both values only go below the file's when the file proves it.
+
+### Bit depth
+
+On the same segments as the spectrum:
+
+- **Unused low bits.** A CD padded to 24 bits leaves its 8 lowest bits at zero in every sample.
+- **A 16-bit grid.** After a gain change, even with some dither, the samples of a 16-bit source
+  still sit on a regular grid, its step about 256 times the gain (in 24-bit steps). The histogram
+  of the small values shows it as one strong line in its Fourier transform: the CD clips of the
+  bench reach 0.9 and more with gains from 0.5 to 1.9; genuine 24-bit recordings stay at 0.01 or
+  below. trueflac answers 16 from 0.25.
+
+A resampled CD keeps no grid: every sample is computed again. Its bit depth stays the file's; its
+sample rate gives it away.
+
+### Sample rate
+
+From 88.2 kHz up, on the typical spectrum: the median of each frame's power rather than the mean,
+because a few clipped samples splatter energy over every frequency and would fill the gap.
+
+- **A wall above 22.05 kHz.** When the level just under 22.05 kHz is 40 dB or more above the band
+  from 23.5 to 34 kHz, the content stopped there: trueflac answers 44100, or 48000 when the music
+  still reaches 21.5 to 23 kHz. Genuine 96 kHz recordings of the bench fall by 31 dB at most;
+  converted CDs, by 45 dB and more.
+- **Images.** A converter without a filter (each sample repeated) mirrors the music around
+  22.05 kHz; a mirror correlation of 0.9 with content well above the floor gives 44100.
+
+A 48 kHz file is answered 48000: genuine 48 kHz recorders already stop near 21.8 kHz, so a CD at
+48 kHz looks the same. A dull source (a 78 rpm transfer) leaves nothing under 22.05 kHz to prove a
+wall, so its rate stays the file's.
+
 ## What it costs
 
-On an Apple Silicon Mac, about 1.5 s for a genuine track, the longest case since every test runs,
+On an Apple Silicon Mac, about 1.3 s for a genuine track, the longest case since every test runs,
 and less for a suspect one. The grid search works on short excerpts (16 blocks or 12 granules at
 each of the two places), whatever the length of the track.
 
