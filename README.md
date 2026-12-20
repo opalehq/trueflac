@@ -151,8 +151,9 @@ trueflac tries every start:
 - **AAC and Vorbis**: a 2048-point MDCT with the windows their encoders use (sine and
   Kaiser-Bessel derived for AAC, the Vorbis power window).
 
-A grid counts only when it stands far above all other starts (a contrast of 10, where genuine
-tracks stay under 6) and when two separate parts of the track agree on where it starts.
+A grid counts only when it stands far above all other starts (a contrast of 10; genuine music has
+stayed at 7.3 or below, a synthetic test tone reached 9.8) and when two separate parts of the track
+agree on where it starts.
 
 ## 📊 Results
 

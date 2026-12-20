@@ -10,3 +10,6 @@ bench/results/
 # Documentation site (built by Kiln) and the Python reference it reads
 /site/
 /api.json
+
+# macOS Finder metadata
+.DS_Store

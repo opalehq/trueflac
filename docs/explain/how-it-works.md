@@ -51,8 +51,8 @@ his co-authors (see [References](/explain/references/)). trueflac applies it thi
   floor of the file, then 2⁻¹⁹, 2⁻¹⁷ and 2⁻¹⁵ for AAC and Vorbis, 2⁻¹⁸ to 2⁻¹³ for MP3: a 24-bit
   or dithered decode does not land exactly on the floor).
 - **The contrast** is how far the best start stands above all the others, in robust deviations
-  (median and median absolute deviation). Genuine tracks have stayed at 6 or below; a grid is
-  **suspect from 10**.
+  (median and median absolute deviation). Genuine music has stayed at 7.3 or below, a
+  synthetic test tone (an electronic gong) reached 9.8; a grid is **suspect from 10**.
 - **Two places must agree.** The measure is taken at 35 % and 65 % of the track, separately. A grid
   counts only when both places find the same start (to 128 samples for Vorbis, whose short blocks
   shift its grid). A chance peak lands anywhere; a codec grid stays put.
