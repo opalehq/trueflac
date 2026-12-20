@@ -26,6 +26,12 @@ uv run bench/score.py
   (MP3 at 48 kHz, blown up to 96 kHz, mono, 3 s, WAV; AAC at 48 kHz, AIFF; Opus
   decoded at 48 kHz).
 
+- **High resolution** (`hires/`, built with `uv run --with soxr bench/build.py --hires`):
+  52 genuine 24-bit clips from the Live Music Archive (44.1, 48 and 96 kHz), and CDs or
+  recordings blown up to 24 bits or to 88.2-192 kHz. `HIRES_EXPECTED` in `build.py` gives
+  the real resolution of each group; `score.py` checks `source_sample_rate` and
+  `source_bit_depth` against it.
+
 Known limit: noise-shaped dither fills the highs and hides a cut; the codec grid
 still finds the MP3 (MP3 192 shaped: 22 of 22) but not always the AAC (Apple AAC
 shaped: 11 of 22).
