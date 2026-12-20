@@ -73,5 +73,4 @@ with ThreadPoolExecutor(max_workers=4) as pool:
             print(verdict.path, verdict.clue, verdict.codec)
 ```
 
-On the bench, four threads analyze a genuine track in 0.75 s instead of 1.5 s on an Apple Silicon
-Mac.
+Four threads analyze a genuine track in about 0.5 s instead of 1.3 s on an Apple Silicon Mac.

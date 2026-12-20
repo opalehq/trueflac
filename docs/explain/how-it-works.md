@@ -76,7 +76,7 @@ MP3 is tried first; AAC and Vorbis only when MP3 is not suspect.
 
 ## What it costs
 
-On an Apple Silicon Mac, about 1.5 s for a genuine track, the longest case since every test runs,
+On an Apple Silicon Mac, about 1.3 s for a genuine track, the longest case since every test runs,
 and less for a suspect one. The grid search works on short excerpts (16 blocks or 12 granules at
 each of the two places), whatever the length of the track.
 
