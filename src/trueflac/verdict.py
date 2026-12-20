@@ -54,7 +54,8 @@ class Verdict:
         cutoff_hz: Where the highs end, in hertz, when they end sharply (also on a
             genuine file, as on a CD); else None.
         grid_contrast: Strength of the best block grid found (suspect from 10;
-            genuine tracks stay under 6), when the grids were measured; else None.
+            genuine music stays at 7.3 or below, a synthetic test tone reached 9.8),
+            when the grids were measured; else None.
         sample_rate: Samples per second of the file.
         bit_depth: 16 or 24 for PCM files, None for float or unknown formats.
         channels: Number of channels.
