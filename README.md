@@ -41,6 +41,8 @@ its own as a command and a Python library.
   still in the sound. The second one catches what the first cannot see: MP3 V0 and 320 kbit/s,
   AAC 256, Vorbis.
 - **Names the codec** when it finds its grid: MP3, AAC or Vorbis.
+- **Tells the real resolution.** A CD blown up to 24 bits or 96 kHz is answered 44.1 kHz /
+  16 bits, without ever being called lossy.
 - **FLAC, WAV and AIFF**, 16 or 24 bits, 44.1 to 96 kHz, mono or stereo.
 - **Read only.** It never writes, moves or deletes a file, and never goes on the network.
 - **Light.** numpy and soundfile, nothing else. About 1.3 s for a genuine track on an Apple
@@ -83,7 +85,7 @@ once (the output keeps the files' order). `--json` prints one JSON object per fi
 
 ```console
 $ trueflac check --json "Album/02 - Echoplex (from MP3 128).flac"
-{"path": "Album/02 - Echoplex (from MP3 128).flac", "status": "suspect", "clue": "cut", "codec": null, "cutoff_hz": 16618.24951171875, "grid_contrast": null, "sample_rate": 44100, "bit_depth": 16, "channels": 2, "seconds": 60.0, "error": null}
+{"path": "Album/02 - Echoplex (from MP3 128).flac", "status": "suspect", "clue": "cut", "codec": null, "cutoff_hz": 16618.24951171875, "grid_contrast": null, "sample_rate": 44100, "bit_depth": 16, "channels": 2, "seconds": 60.0, "error": null, "source_sample_rate": 44100, "source_bit_depth": 16}
 ```
 
 The exit code is 1 when a file is suspect, 0 otherwise.
@@ -112,6 +114,7 @@ A `Verdict` holds data, not sentences, so an application can word it in its own 
 | `grid_contrast` | strength of the best block grid (suspect from 10) |
 | `sample_rate`, `bit_depth`, `channels`, `seconds` | the file |
 | `error` | why the file could not be read |
+| `source_sample_rate`, `source_bit_depth` | the resolution the content really has: lower than the file's only when proven |
 
 `describe(verdict)` gives the English line the command line prints.
 
@@ -155,6 +158,11 @@ A grid counts only when it stands far above all other starts (a contrast of 10; 
 stayed at 7.3 or below, a synthetic test tone reached 9.8) and when two separate parts of the track
 agree on where it starts.
 
+**3. Real resolution**, which never changes the status. A CD padded to 24 bits leaves its low bits
+unused, or, after a gain change, its samples on a 16-bit grid. A CD blown up to 88.2 kHz or more
+stops at a wall right above 22.05 kHz. trueflac lowers `source_bit_depth` or `source_sample_rate`
+only when it finds such a proof.
+
 ## 📊 Results
 
 On a bench of 22 genuine clips (rock, solo piano, 78 rpm transfers) and the same clips encoded and
@@ -170,6 +178,9 @@ the same files for reference:
 | Opus 192 | **17** | 12 |
 | Vorbis q6 | **22** | 21 |
 | Time per file | **0.8 s** | 2.7 s |
+
+On high-resolution files, no genuine 24-bit recording was given a lower resolution (52 of 52, Live
+Music Archive), and every CD resampled to 96 or 192 kHz was found to come from 44.1 kHz (32 of 32).
 
 Also measured, with no genuine file flagged: decodes with dither or to 24 bits, genuine clips
 with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an Apple Silicon Mac
@@ -211,7 +222,7 @@ Rules, the bench and commit conventions are in [CONTRIBUTING.md](https://github.
 
 - More genuine music in the bench, from more styles and eras.
 - Opus through its own grid, before resampling.
-- Fake high resolution: a CD file blown up to 96 kHz or 24 bits.
+- Fake high resolution, harder cases: a 48 kHz file made from a CD, a 192 kHz file made from 96 kHz.
 
 ## 📚 References
 

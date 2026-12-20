@@ -12,6 +12,7 @@ can show a cutoff too.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,7 @@ import soundfile as sf
 
 from .grid import GridTrace, grid_trace
 from .mp3grid import mp3_trace
+from .resolution import HIRES_FROM, RATE_BAND, BitCounter, source_rate
 from .verdict import Cancelled, Clue, Status, Verdict
 
 NFFT = 8192
@@ -54,13 +56,30 @@ GRID_CONTRAST = 10.0
 BITS = {"PCM_S8": 8, "PCM_U8": 8, "PCM_16": 16, "PCM_24": 24}
 
 
-def average_spectrum(path: str | Path) -> tuple[np.ndarray, np.ndarray, int, float | None]:
-    """Return (frequencies, level in dB, sample rate, quantization floor in dB).
+@dataclass(frozen=True)
+class Spectrum:
+    """What one read of the spectrum segments gives."""
+
+    freqs: np.ndarray
+    level: np.ndarray  # mean power per frame, dB
+    rate: int
+    floor: float | None  # rounding floor of the file's bit depth, dB
+    source_bits: int | None
+    source_rate: int | None
+
+
+def _floor_db(bits: int, window: np.ndarray) -> float:
+    step = 2.0 ** -(bits - 1)
+    return float(10 * np.log10(step**2 / 12 * (window**2).sum()))
+
+
+def measure_spectrum(path: str | Path) -> Spectrum:
+    """Read a few segments spread over the track, once, for the spectrum and
+    the content's real resolution (resolution.py).
 
     The level is the power per frame averaged over channels and over the
-    non-silent frames of a few segments spread over the track. The floor is
-    the level of plain rounding noise at the file's bit depth (None when the
-    format has no fixed depth).
+    non-silent frames. Files at 88.2 kHz and above also keep each frame's power,
+    for the typical (median) spectrum of the sample-rate check.
     """
     window = np.hanning(NFFT)
     with sf.SoundFile(str(path)) as f:
@@ -73,11 +92,17 @@ def average_spectrum(path: str | Path) -> tuple[np.ndarray, np.ndarray, int, flo
         else:
             lo, hi = int(total * 0.05), max(int(total * 0.95) - seg, int(total * 0.05))
             starts = np.linspace(lo, hi, SEGMENTS).astype(int).tolist()
+        counter = BitCounter(bits) if bits else None
         acc = np.zeros(NFFT // 2 + 1)
+        rows: list[np.ndarray] = []  # power per frame, in RATE_BAND only
+        lo, hi = (int(f * NFFT / rate) for f in RATE_BAND)
+        band = slice(lo, hi + 2)
         count = 0
         for start in starts:
             f.seek(start)
             chunk = f.read(seg, dtype="float64", always_2d=True)
+            if counter is not None:
+                counter.add(chunk)
             if len(chunk) < NFFT:
                 continue
             frames = np.lib.stride_tricks.sliding_window_view(chunk, NFFT, axis=0)[:: NFFT // 2]
@@ -86,17 +111,35 @@ def average_spectrum(path: str | Path) -> tuple[np.ndarray, np.ndarray, int, flo
             frames = frames[rms > SILENT_RMS]
             if not len(frames):
                 continue
-            power = np.abs(np.fft.rfft(frames * window, axis=2)) ** 2
-            acc += power.mean(axis=1).sum(axis=0)
+            power = (np.abs(np.fft.rfft(frames * window, axis=2)) ** 2).mean(axis=1)
+            acc += power.sum(axis=0)
+            if rate >= HIRES_FROM:
+                rows.append(power[:, band].astype(np.float32))
             count += len(frames)
     freqs = np.fft.rfftfreq(NFFT, 1.0 / rate)
-    floor = None
-    if bits:
-        step = 2.0 ** -(bits - 1)
-        floor = float(10 * np.log10(step**2 / 12 * (window**2).sum()))
+    floor = _floor_db(bits, window) if bits else None
+    source_bits = counter.source_bits() if counter is not None else None
     if not count:
-        return freqs, np.full_like(freqs, -200.0), rate, floor
-    return freqs, 10 * np.log10(acc / count + 1e-30), rate, floor
+        return Spectrum(freqs, np.full_like(freqs, -200.0), rate, floor, source_bits, rate if bits else None)
+    source = None
+    if source_bits is not None:
+        source = rate
+        if rows:
+            typical = 10 * np.log10(np.median(np.concatenate(rows), axis=0).astype(np.float64) + 1e-30)
+            source = source_rate(freqs[band], typical, rate, _floor_db(source_bits, window))
+    return Spectrum(freqs, 10 * np.log10(acc / count + 1e-30), rate, floor, source_bits, source)
+
+
+def average_spectrum(path: str | Path) -> tuple[np.ndarray, np.ndarray, int, float | None]:
+    """Return (frequencies, level in dB, sample rate, quantization floor in dB).
+
+    The level is the power per frame averaged over channels and over the
+    non-silent frames of a few segments spread over the track. The floor is
+    the level of plain rounding noise at the file's bit depth (None when the
+    format has no fixed depth).
+    """
+    s = measure_spectrum(path)
+    return s.freqs, s.level, s.rate, s.floor
 
 
 def _smooth(values: np.ndarray, bins: int) -> np.ndarray:
@@ -211,14 +254,17 @@ def analyze(path: str | Path, cancel: Callable[[], bool] | None = None) -> Verdi
     check()
     try:
         info = sf.info(str(path))
+        spectrum = measure_spectrum(path)
         about = dict(
             path=str(path),
             sample_rate=info.samplerate,
             bit_depth=BITS.get(info.subtype),
             channels=info.channels,
             seconds=info.duration,
+            source_sample_rate=spectrum.source_rate,
+            source_bit_depth=spectrum.source_bits,
         )
-        freqs, level, rate, floor = average_spectrum(path)
+        freqs, level, rate, floor = spectrum.freqs, spectrum.level, spectrum.rate, spectrum.floor
         found = [c for c in (find_cliff(freqs, level, rate), find_dead_band(freqs, level, floor)) if c]
         cutoff = min(found)[0] if found else None
         if cutoff is not None and cutoff < SUSPECT_RATIO * min(rate / 2, CD_NYQUIST):

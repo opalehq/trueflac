@@ -10,5 +10,6 @@ comes before any of them.
   and converters. Wrong verdicts reported by users are the best source.
 - **Opus through its own grid**, measured before the resampling back to 44.1 kHz.
 - **Noise-shaped AAC**: the case where trueflac misses the most fakes today.
-- **Fake high resolution**: a CD file blown up to 24 bits or 96 kHz.
+- **Fake high resolution, harder cases**: a 48 kHz file made from a CD, a 192 kHz file made from
+  96 kHz, and a CD resampled to 96 kHz told as 16 bits (today only its sample rate is found).
 - **Speed**: a quicker first pass over a whole library.

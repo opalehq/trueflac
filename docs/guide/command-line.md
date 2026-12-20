@@ -33,6 +33,11 @@ four fakes made from it. Each line holds the status, the file name and the clue:
 | `Block grid of a lossy encoder (MP3)` | Suspect: the block grid of an MP3, AAC or Vorbis encoder is in the sound. |
 | `Unreadable: …` | The file could not be decoded; the reason follows. |
 
+When the content proves a lower resolution than the file, the line ends with it, for example
+`No sign of a lossy source; made from 44.1 kHz / 16 bits` for a CD blown up to 96 kHz and 24 bits.
+Only what is proven is named: `; made from 16 bits` for a CD padded to 24 bits. See
+[the real resolution](/guide/python/#the-real-resolution).
+
 ## JSON
 
 `--json` prints one JSON object per file and per line, with the fields of the
@@ -40,7 +45,7 @@ four fakes made from it. Each line holds the status, the file name and the clue:
 
 ```console
 $ trueflac check --json "Album/02 - Echoplex (from MP3 128).flac"
-{"path": "Album/02 - Echoplex (from MP3 128).flac", "status": "suspect", "clue": "cut", "codec": null, "cutoff_hz": 16618.24951171875, "grid_contrast": null, "sample_rate": 44100, "bit_depth": 16, "channels": 2, "seconds": 60.0, "error": null}
+{"path": "Album/02 - Echoplex (from MP3 128).flac", "status": "suspect", "clue": "cut", "codec": null, "cutoff_hz": 16618.24951171875, "grid_contrast": null, "sample_rate": 44100, "bit_depth": 16, "channels": 2, "seconds": 60.0, "error": null, "source_sample_rate": 44100, "source_bit_depth": 16}
 ```
 
 ## Exit code
