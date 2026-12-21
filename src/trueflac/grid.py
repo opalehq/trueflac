@@ -12,6 +12,11 @@ at the level of rounding noise:
 
 The contrast is a robust z-score: (best - median) / MAD over the 1024 starts.
 Idea after Derrien et al. (AES 2015, 2019) on MDCT-domain traces.
+
+An isolated click (one sample jumping, from a glitch or a record) mimics a
+block edge: the start that lays a block edge on it keeps the most zeros. On
+quiet or band-limited music it reached 17 to 26. Clicks are smoothed away
+before the search (see `declick`).
 """
 
 from __future__ import annotations
@@ -34,6 +39,19 @@ ZERO_LEVELS = (19, 17, 15)  # further limits, as 2^-e of full scale (2^-13 raise
 MIN_MAD = 0.002
 CONFIRM = 3  # candidates measured on the other chunks (see confirm)
 BATCH = 16  # block starts per FFT batch: 64 was ~20 % slower on a Pi 4 (cache)
+# From this rate up, count only up to TOP_HZ: above it a resampled CD holds next
+# to nothing, and any click there stands out (bench: 9 of 22 clicked 96 kHz
+# clips reached the threshold, 1 with this limit).
+HIGH_RATE = 88200
+TOP_HZ = 21000.0
+# A click: a second difference CLICK_SPREAD times the chunk's robust spread and
+# CLICK_ALONE times anything within CLICK_SPAN samples (music stayed under 3,
+# clicks above 24). At most CLICKS per chunk, smoothed over CLICK_FIX samples.
+CLICK_SPREAD = 50.0
+CLICK_ALONE = 8.0
+CLICK_SPAN = 64
+CLICKS = 4
+CLICK_FIX = 3
 
 
 def _kbd(alpha: float) -> np.ndarray:
@@ -126,7 +144,9 @@ def _fold_plan() -> tuple[list[Fold], list[Fold]]:
 _FOLD = _fold_plan()
 
 
-def _zero_shares(signal: np.ndarray, windows: list[tuple[np.ndarray, np.ndarray]], kmin: int) -> list[np.ndarray]:
+def _zero_shares(
+    signal: np.ndarray, windows: list[tuple[np.ndarray, np.ndarray]], kmin: int, kmax: int = _n0
+) -> list[np.ndarray]:
     """Share of coefficients below each limit, for each block start, for each
     (window, limits): a list of (limits, HOP) arrays.
 
@@ -134,7 +154,7 @@ def _zero_shares(signal: np.ndarray, windows: list[tuple[np.ndarray, np.ndarray]
     likes it: blocks are read in place from the excerpt (small enough for the
     cache) instead of being copied, the window and the fold of mdct() are one
     step, every window reuses the same blocks, and only the coefficients from
-    `kmin` up are looked at."""
+    `kmin` up to `kmax` (excluded) are looked at."""
     sound = np.ascontiguousarray(signal, dtype=np.float32)
     if len(sound) < HOP * FRAMES + N - 1:
         raise ValueError("excerpt too short for the grid search")
@@ -151,9 +171,11 @@ def _zero_shares(signal: np.ndarray, windows: list[tuple[np.ndarray, np.ndarray]
         ]
         for w, _ in windows
     ]
-    first_real = (kmin + 1) // 2  # coefficient 2k comes from the real part of y[k]
-    last_imag = (_n0 - 1 - kmin) // 2  # coefficient n0-1-2k from its imaginary part
-    count = FRAMES * (_n0 - kmin)
+    # Coefficient 2k comes from the real part of y[k], coefficient n0-1-2k from
+    # its imaginary part.
+    first_real, end_real = (kmin + 1) // 2, (kmax + 1) // 2
+    first_imag, end_imag = (_n0 - kmax + 1) // 2, (_n0 - 1 - kmin) // 2 + 1
+    count = FRAMES * (kmax - kmin)
     shares = [np.empty((len(limits), HOP)) for _, limits in windows]
     for lo in range(0, HOP, BATCH):
         x = blocks[lo : lo + BATCH]
@@ -165,8 +187,8 @@ def _zero_shares(signal: np.ndarray, windows: list[tuple[np.ndarray, np.ndarray]
             t *= _PRE
             y = np.fft.fft(t, axis=-1)
             y *= _POST
-            real = np.abs(y.real[..., first_real:])
-            imag = np.abs(y.imag[..., : last_imag + 1])
+            real = np.abs(y.real[..., first_real:end_real])
+            imag = np.abs(y.imag[..., first_imag:end_imag])
             for k, limit in enumerate(limits):
                 below = np.count_nonzero(real < limit, axis=(1, 2)) + np.count_nonzero(imag < limit, axis=(1, 2))
                 out[k, lo : lo + BATCH] = below / count
@@ -199,6 +221,38 @@ def read_chunks(path: str | Path, length: int) -> tuple[int, int, list[tuple[int
             f.seek(start)
             chunks.append((start, f.read(length, dtype="float64", always_2d=True)))
     return (rate, bits, chunks) if chunks else None
+
+
+def clicks(samples: np.ndarray) -> list[int]:
+    """Positions of isolated clicks in a chunk (frames, channels): a second
+    difference far above the chunk's spread and far above everything near it."""
+    jump = np.abs(samples[2:] - 2 * samples[1:-1] + samples[:-2]).max(axis=1)
+    spread = np.median(jump) * 1.4826 + 1e-12
+    found: list[int] = []
+    for i in np.argsort(jump)[::-1][:200].tolist():
+        if jump[i] < CLICK_SPREAD * spread or len(found) == CLICKS:
+            break
+        if any(abs(i - j) <= CLICK_SPAN for j in found):
+            continue
+        lo, hi = max(0, i - CLICK_SPAN), min(len(jump), i + CLICK_SPAN + 1)
+        near = np.concatenate([jump[lo : max(lo, i - 2)], jump[min(hi, i + 3) : hi]])
+        if len(near) and jump[i] >= CLICK_ALONE * near.max():
+            found.append(i)
+    return [i + 1 for i in found]  # jump[i] is centred on sample i + 1
+
+
+def declick(samples: np.ndarray) -> np.ndarray:
+    """The chunk with its isolated clicks replaced by a straight line over
+    CLICK_FIX samples on each side; the same chunk when there is none."""
+    found = clicks(samples)
+    if not found:
+        return samples
+    out = samples.copy()
+    for pos in found:
+        lo, hi = max(0, pos - CLICK_FIX), min(len(out) - 1, pos + CLICK_FIX)
+        ramp = np.linspace(0.0, 1.0, hi - lo + 1)[:, None]
+        out[lo : hi + 1] = out[lo] * (1 - ramp) + out[hi] * ramp
+    return out
 
 
 def best_contrast(shares: np.ndarray) -> tuple[float, int, int]:
@@ -242,6 +296,7 @@ def confirm(
     candidate (all at once, so they can share work);
     `codec_of` maps each candidate to its codec name.
     """
+    chunks = [(start, declick(samples)) for start, samples in chunks]
     first_start, first = chunks[0]
     measured = measure(list(codec_of), first)
     firsts = {c: np.roll(measured[c], first_start % step, axis=1) for c in codec_of}
@@ -268,6 +323,7 @@ def grid_trace(path: str | Path) -> GridTrace | None:
         return None
     rate, bits, chunks = read
     kmin = int(FROM_HZ / (rate / 2) * _n0)
+    kmax = int(TOP_HZ / (rate / 2) * _n0) if rate >= HIGH_RATE else _n0
     limits = {name: _limits(bits, window) for name, window in WINDOWS.items()}
     candidates = {(name, ch): CODEC_OF_WINDOW[name] for name in WINDOWS for ch in range(chunks[0][1].shape[1])}
 
@@ -275,7 +331,7 @@ def grid_trace(path: str | Path) -> GridTrace | None:
         out = {}
         for channel in sorted({ch for _, ch in chosen}):
             names = [name for name, ch in chosen if ch == channel]
-            shares = _zero_shares(samples[:, channel], [(WINDOWS[name], limits[name]) for name in names], kmin)
+            shares = _zero_shares(samples[:, channel], [(WINDOWS[name], limits[name]) for name in names], kmin, kmax)
             out.update({(name, channel): share for name, share in zip(names, shares, strict=True)})
         return out
 
