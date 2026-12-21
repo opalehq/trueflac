@@ -155,8 +155,7 @@ trueflac tries every start:
   Kaiser-Bessel derived for AAC, the Vorbis power window).
 
 A grid counts only when it stands far above all other starts (a contrast of 10; genuine music has
-stayed at 7.3 or below, a synthetic test tone reached 9.8) and when two separate parts of the track
-agree on where it starts.
+stayed at 7.3 or below) and when two separate parts of the track agree on where it starts.
 
 **3. Real resolution**, which never changes the status. A CD padded to 24 bits leaves its low bits
 unused, or, after a gain change, its samples on a 16-bit grid. A CD blown up to 88.2 kHz or more
@@ -194,9 +193,6 @@ with dither, 48 and 96 kHz, mono, 3-second clips, WAV and AIFF. Times are on an 
 - **Very quiet highs** (solo piano) leave little to measure.
 - **Lossy at the source**: a phone recording or a master made from MP3 is reported suspect, and
   rightly so, even when the shop sells it as lossless.
-- **Clipping** can raise the AAC/Vorbis grid contrast of a genuine file (a resampled clip reached
-  18, for a threshold of 10; it stayed ok as its two places disagreed). Followed in
-  [#23](https://github.com/opalehq/trueflac/issues/23).
 - A bench of 22 clips is small. Report a wrong verdict: it is how the bench grows.
 
 ## 📖 Documentation

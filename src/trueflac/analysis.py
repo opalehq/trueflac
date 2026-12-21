@@ -49,7 +49,8 @@ DITHER_MARGIN_DB = 6.5
 DITHER_CONTENT_DB = 6.0
 DITHER_FALL_DB = 6.0
 # Grid trace: a contrast this high is suspect (genuine music of the bench, of real
-# albums and of MUSDB18-HQ stays at 7.3 or below; an EBU SQAM synthetic gong: 9.8).
+# albums, of MUSDB18-HQ and of EBU SQAM stays at 7.3 or below; a SQAM synthetic gong
+# reached 9.8 through one click, 4.4 since clicks are smoothed away).
 GRID_CONTRAST = 10.0
 
 
