@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.2.1](https://github.com/opalehq/trueflac/compare/v0.2.0...v0.2.1) (2026-12-23)
+
+### Bug Fixes
+
+* **detector:** smooth clicks away before the grid search ([3d0f111](https://github.com/opalehq/trueflac/commit/3d0f1110ef37891d02e14a64127708b8612df2ad)), closes [#23](https://github.com/opalehq/trueflac/issues/23)
+
 # [0.2.0](https://github.com/opalehq/trueflac/compare/v0.1.2...v0.2.0) (2026-12-20)
 
 ### Features
