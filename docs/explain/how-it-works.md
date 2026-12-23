@@ -54,11 +54,23 @@ his co-authors (see [References](/explain/references/)). trueflac applies it thi
   floor of the file, then 2⁻¹⁹, 2⁻¹⁷ and 2⁻¹⁵ for AAC and Vorbis, 2⁻¹⁸ to 2⁻¹³ for MP3: a 24-bit
   or dithered decode does not land exactly on the floor).
 - **The contrast** is how far the best start stands above all the others, in robust deviations
-  (median and median absolute deviation). Genuine music has stayed at 7.3 or below, a
-  synthetic test tone (an electronic gong) reached 9.8; a grid is **suspect from 10**.
+  (median and median absolute deviation). Genuine music has stayed at 7.3 or below (a
+  synthetic gong reached 9.8 through one click, 4.4 once clicks are smoothed away); a grid is
+  **suspect from 10**.
 - **Two places must agree.** The measure is taken at 35 % and 65 % of the track, separately. A grid
   counts only when both places find the same start (to 128 samples for Vorbis, whose short blocks
   shift its grid). A chance peak lands anywhere; a codec grid stays put.
+- **Clicks are smoothed away first.** An isolated click (one sample jumping, from a glitch or a
+  record) mimics a block edge: the start that lays a block edge on it keeps the most zeros. In
+  quiet or band-limited music, one click reached a contrast of 17 to 26, and two clicks at the same
+  place of the grid in both places made a genuine file suspect. A click is a jump of the second
+  difference 50 times the spread of the excerpt and 8 times anything within 64 samples around it
+  (music stayed under 3, clicks above 24); trueflac replaces it with a straight line over
+  7 samples before the search. On the bench and on 358 genuine tracks, no verdict changed but
+  for the clicked test files; only one genuine track had such a click (an EBU SQAM gong).
+- **High rates count up to 21 kHz.** From 88.2 kHz up, the AAC and Vorbis grid only counts the
+  coefficients from 3 to 21 kHz: above, a CD blown up to 96 kHz holds next to nothing, where any
+  click stands out.
 
 ### The transforms
 
