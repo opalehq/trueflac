@@ -10,7 +10,7 @@
 **Tells whether a FLAC file was made from an MP3, an AAC, an Opus or a Vorbis file.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/opalehq/trueflac/ci.yml?branch=main&label=CI&logo=github)](https://github.com/opalehq/trueflac/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/trueflac)](https://pypi.org/project/trueflac/)
+[![PyPI](https://img.shields.io/pypi/v/trueflac?cacheSeconds=3600)](https://pypi.org/project/trueflac/)
 ![Python](https://img.shields.io/badge/python-3.11+-3776AB?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
